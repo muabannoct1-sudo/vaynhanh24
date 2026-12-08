@@ -1,0 +1,93 @@
+name: Supabase Daily Backup
+
+on:
+  schedule:
+    # Chạy tự động mỗi ngày lúc 02:00 sáng giờ Việt Nam (19:00 UTC)
+    - cron: "0 19 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: supabase-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Daily Database Backup (Keep Latest 3)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Verify SUPABASE_DB_URL secret
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::Missing GitHub repository secret SUPABASE_DB_URL."
+            exit 1
+          fi
+
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Dump public & private schemas
+        id: dump
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+        run: |
+          set -euo pipefail
+          STAMP=$(TZ="Asia/Ho_Chi_Minh" date +"%Y%m%d-%H%M")
+          mkdir -p backups
+          RAW_FILE="backups/vaynhanh24-${STAMP}.sql.gz"
+
+          pg_dump \
+            --dbname="$SUPABASE_DB_URL" \
+            --schema=public \
+            --schema=private \
+            --no-owner \
+            --no-privileges \
+            --clean \
+            --if-exists \
+            --format=plain \
+          | gzip -9 > "$RAW_FILE"
+
+          if [ -n "$BACKUP_ENCRYPTION_KEY" ]; then
+            OUT_FILE="${RAW_FILE}.enc"
+            openssl enc -aes-256-cbc -salt -pbkdf2 -iter 100000 \
+              -in "$RAW_FILE" -out "$OUT_FILE" -pass env:BACKUP_ENCRYPTION_KEY
+            rm -f "$RAW_FILE"
+            echo "file=$OUT_FILE" >> "$GITHUB_OUTPUT"
+          else
+            echo "file=$RAW_FILE" >> "$GITHUB_OUTPUT"
+          fi
+
+          echo "artifact_name=db-backup-${STAMP}" >> "$GITHUB_OUTPUT"
+          ls -lh backups/
+
+      - name: Upload backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.dump.outputs.artifact_name }}
+          path: ${{ steps.dump.outputs.file }}
+          retention-days: 5
+          if-no-files-found: error
+
+      - name: Keep only the 3 most recent backups
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          IDS=$(gh api --paginate "/repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" \
+            --jq '[.artifacts[] | select(.expired == false and (.name | startswith("db-backup-")))] | sort_by(.created_at) | reverse | .[3:] | .[].id')
+
+          for ID in $IDS; do
+            echo "Deleting old backup artifact ID: $ID"
+            gh api -X DELETE "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${ID}"
+          done
