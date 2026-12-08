@@ -1,0 +1,44 @@
+export type Loan = {
+  id: string;
+  full_name: string;
+  phone: string;
+  contract_code: string;
+  status: string;
+  total_loan: number;
+  pay_amount: number;
+  due_date: string;
+  loan_term: string;
+  bank_code: string;
+  bank_name: string;
+  account_no: string;
+  account_name: string;
+  transfer_note: string;
+  qr_mode: "auto" | "custom";
+  version: number;
+};
+
+export type LoanInput = Omit<Loan, "id" | "version">;
+export type LoanSummary = Pick<Loan, "id" | "contract_code" | "full_name" | "phone" | "status" | "pay_amount">;
+
+type LoanRow = Loan & { qr_image: string | null; created_at: string; updated_at: string };
+type LoanWrite = LoanInput & { qr_image?: string | null };
+
+export type Database = {
+  public: {
+    Tables: {
+      loans: {
+        Row: LoanRow;
+        Insert: LoanWrite;
+        Update: Partial<LoanWrite>;
+        Relationships: [];
+      };
+    };
+    Views: Record<never, never>;
+    Functions: {
+      is_staff: { Args: Record<never, never>; Returns: boolean };
+      search_loans: { Args: { search_text: string; start_at: number }; Returns: LoanSummary[] };
+    };
+    Enums: Record<never, never>;
+    CompositeTypes: Record<never, never>;
+  };
+};
