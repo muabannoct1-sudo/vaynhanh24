@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireStaff } from "@/lib/access";
@@ -115,6 +116,15 @@ export async function disableMfa(): Promise<AuthActionState> {
   redirect(ROUTES.adminAccount);
 }
 
+async function resolveEmailRedirect(path: string) {
+  const requestHeaders = await headers();
+  const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host");
+  if (!host) return undefined;
+  const proto = requestHeaders.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  if (proto !== "http" && proto !== "https") return undefined;
+  return `${proto}://${host}${path}`;
+}
+
 export async function updateStaffEmail(
   _: AuthActionState,
   form: FormData,
@@ -134,7 +144,11 @@ export async function updateStaffEmail(
     return { error: "Email mới đang trùng với email hiện tại." };
   }
 
-  const { error } = await supabase.auth.updateUser({ email: nextEmail });
+  const emailRedirectTo = await resolveEmailRedirect(ROUTES.adminAccount);
+  const { error } = await supabase.auth.updateUser(
+    { email: nextEmail },
+    emailRedirectTo ? { emailRedirectTo } : undefined,
+  );
   if (error) {
     return { error: "Không thể đổi email. Email có thể đã được sử dụng hoặc chưa hợp lệ." };
   }
