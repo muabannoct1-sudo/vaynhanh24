@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, FileText } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import type { LoanSummary } from "@/lib/database";
 import { displayPhone, formatVnd, settledStatus } from "@/lib/loans";
 
@@ -9,16 +9,28 @@ export function LoanList({ loans, staff }: { loans: LoanSummary[]; staff?: boole
   }
   return (
     <ul className="loan-list">
-      {loans.map((loan) => (
+      {loans.map((loan, index) => (
         <li key={loan.id}>
           <Link className="loan-item" href={`${staff ? "/quan-tri" : ""}/ho-so/${loan.id}`} prefetch={false}>
-            <span className="section-icon"><FileText size={18} /></span>
             <div className="loan-description">
-              <strong>{staff ? loan.full_name : loan.contract_code}</strong>
-              <span>{staff ? `${loan.contract_code} · ${displayPhone(loan.phone)}` : loan.status}</span>
+              <div className="loan-description-top">
+                <span className="loan-index">#{index + 1}</span>
+                <strong>{staff ? loan.full_name : loan.contract_code}</strong>
+              </div>
+              <p className="loan-meta">
+                {staff ? (
+                  <>
+                    <span className="loan-meta-phone">{displayPhone(loan.phone)}</span>
+                    {" • "}
+                    <span>{loan.contract_code}</span>
+                  </>
+                ) : (
+                  <span>{loan.status}</span>
+                )}
+              </p>
             </div>
             <strong className="loan-amount">{formatVnd(loan.status === settledStatus ? 0 : loan.pay_amount)}</strong>
-            <ChevronRight size={17} className="loan-arrow" />
+            <ChevronRight size={15} className="loan-arrow" />
           </Link>
         </li>
       ))}

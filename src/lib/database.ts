@@ -37,6 +37,14 @@ export type Database = {
     Functions: {
       is_staff: { Args: Record<never, never>; Returns: boolean };
       search_loans: { Args: { search_text: string; start_at: number }; Returns: LoanSummary[] };
+      lookup_customer: {
+        Args: { p_phone: string; p_loan: string | null; p_key: string; p_bucket: string };
+        Returns: string;
+      };
+      read_customer_loans: {
+        Args: { p_phone: string; p_loan: string | null; p_key: string; p_start: number };
+        Returns: LoanRow[];
+      };
     };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;

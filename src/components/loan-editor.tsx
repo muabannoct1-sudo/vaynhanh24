@@ -125,8 +125,8 @@ export function LoanEditor({ loan }: { loan?: Loan }) {
       </fieldset>
       <FormError error={state.error} />
       <div className="actions">
-        <button className="button primary" disabled={pending}><Save size={17} /> {pending ? "Đang lưu…" : "Lưu hồ sơ"}</button>
-        <Link href={cancelUrl} className="button secondary" prefetch={false}>Hủy</Link>
+        <Link href={cancelUrl} className="button neutral" prefetch={false}>Hủy</Link>
+        <button className="button success" style={{ flex: 1 }} disabled={pending}><Save size={16} /> {pending ? "Đang lưu…" : "Lưu hồ sơ"}</button>
       </div>
     </form>
   );
@@ -141,7 +141,7 @@ export function DeleteLoan({ loan }: { loan: Pick<Loan, "id" | "version" | "cont
       <input type="hidden" name="id" value={loan.id} />
       <input type="hidden" name="version" value={loan.version} />
       <FormError error={state.error} />
-      <button className="button danger" disabled={pending}><Trash2 size={16} /> {pending ? "Đang xóa…" : "Xóa hồ sơ"}</button>
+      <button className="button danger small" disabled={pending}><Trash2 size={13} /> {pending ? "Đang xóa…" : "Xóa hồ sơ"}</button>
     </form>
   );
 }

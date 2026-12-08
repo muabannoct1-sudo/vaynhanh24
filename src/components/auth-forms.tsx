@@ -1,10 +1,9 @@
 "use client";
 
 import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
-import { ArrowRight, KeyRound, Mail, Phone, ShieldCheck } from "lucide-react";
+import { ArrowRight, KeyRound, Mail, ShieldCheck } from "lucide-react";
 import { useActionState, useRef, useState } from "react";
-import { enrollMfa, sendSms, signInStaff, verifyMfa, verifySms } from "@/app/auth-actions";
-import { displayPhone } from "@/lib/loans";
+import { enrollMfa, signInStaff, verifyMfa } from "@/app/auth-actions";
 import { FormError } from "./form-error";
 
 type CaptchaProps = { siteKey?: string; nonce?: string };
@@ -42,73 +41,6 @@ function OtpField() {
       Mã xác thực
       <input name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required />
     </label>
-  );
-}
-
-export function PhoneForm({ loanId, enabled, ...options }: CaptchaProps & { loanId?: string; enabled: boolean }) {
-  const [destination, setDestination] = useState<string>();
-  const [initialPhone, setInitialPhone] = useState("");
-
-  if (destination) return <SmsCodeForm phone={destination} loanId={loanId} onBack={() => setDestination(undefined)} />;
-  return (
-    <SmsSendForm enabled={enabled} initialPhone={initialPhone} options={options} onSent={(phone) => {
-      setInitialPhone(displayPhone(phone));
-      setDestination(phone);
-    }} />
-  );
-}
-
-function SmsSendForm({ enabled, initialPhone, options, onSent }: {
-  enabled: boolean;
-  initialPhone: string;
-  options: CaptchaProps;
-  onSent: (phone: string) => void;
-}) {
-  const captcha = useCaptcha(options);
-  const [state, action, pending] = useActionState(async (previous: Awaited<ReturnType<typeof sendSms>>, form: FormData) => {
-    const result = await sendSms(previous, form);
-    if (result.phone && !result.error) onSent(result.phone);
-    else captcha.reset();
-    return result;
-  }, {});
-
-  return (
-    <form action={action} className="stack">
-      <label className="field">
-        Số điện thoại đã đăng ký
-        <span className="input-icon"><Phone size={17} /><input name="phone" type="tel" autoComplete="tel"
-          placeholder="Ví dụ 0912345678" defaultValue={state.phone ? displayPhone(state.phone) : initialPhone} maxLength={24} required /></span>
-      </label>
-      {captcha.field}
-      <FormError error={state.error} />
-      {!enabled && <p className="message">Tra cứu qua SMS sẽ khả dụng sau khi cấu hình Supabase.</p>}
-      <button className="button primary" disabled={pending || !enabled || !captcha.ready}>
-        {pending ? "Đang gửi mã…" : "Gửi mã xác thực"} <ArrowRight size={17} />
-      </button>
-    </form>
-  );
-}
-
-function SmsCodeForm({ phone, loanId, onBack }: {
-  phone: string;
-  loanId?: string;
-  onBack: () => void;
-}) {
-  const [state, action, pending] = useActionState(verifySms, {});
-  return (
-    <form action={action} className="stack">
-      <p className="message">Mã xác thực đã được gửi tới <strong>{displayPhone(phone)}</strong>.</p>
-      <input type="hidden" name="phone" value={phone} />
-      <input type="hidden" name="loanId" value={loanId ?? ""} />
-      <OtpField />
-      <FormError error={state.error} />
-      <button className="button primary" disabled={pending}>
-        {pending ? "Đang xác minh…" : "Xem hồ sơ"} <ArrowRight size={17} />
-      </button>
-      <div className="actions">
-        <button className="text-button" type="button" onClick={onBack}>Gửi lại mã hoặc đổi số điện thoại</button>
-      </div>
-    </form>
   );
 }
 

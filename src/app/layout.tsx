@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export const viewport: Viewport = { themeColor: "#173990" };
+export const viewport: Viewport = { themeColor: "#1e40af" };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   await connection();

@@ -1,20 +1,28 @@
 import { notFound } from "next/navigation";
 import { PageShell } from "@/components/layout";
 import { LoanDetails } from "@/components/loan-details";
-import { readLoan, requireCustomer } from "@/lib/access";
-import { isLoanId } from "@/lib/loans";
+import { requireCustomer } from "@/lib/access";
+import { customerLoans } from "@/lib/customer-lookup";
+import { isLoanId, loanColumns } from "@/lib/loans";
 
 export const metadata = { title: "Chi tiết khoản vay" };
 
 export default async function CustomerLoan({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!isLoanId(id)) notFound();
-  const { supabase, phone } = await requireCustomer(id);
-  const loan = await readLoan(supabase, id, phone);
+  const session = await requireCustomer(id);
+  const { data: loan, error } = await customerLoans(session, id).select(loanColumns).maybeSingle();
+  if (error) throw new Error("Không thể tải hồ sơ.");
   if (!loan) notFound();
 
   return (
-    <PageShell title={loan.full_name} subtitle={loan.contract_code} back="/ho-so" logout>
+    <PageShell
+      eyebrow="Xin chào khách hàng,"
+      title={loan.full_name}
+      badge={loan.status}
+      back="/ho-so"
+      logout
+    >
       <LoanDetails loan={loan} />
     </PageShell>
   );

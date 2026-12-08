@@ -1,9 +1,10 @@
 import "server-only";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { isLoanId, loanColumns, normalizePhone } from "./loans";
+import { getCustomerLookup } from "./customer-lookup";
+import { isLoanId, loanColumns } from "./loans";
 import { supabaseConfig } from "./supabase/config";
-import { getSession, getStaff, type getSupabase } from "./supabase/server";
+import { getStaff, type getSupabase } from "./supabase/server";
 
 type Supabase = NonNullable<Awaited<ReturnType<typeof getSupabase>>>;
 
@@ -23,17 +24,16 @@ export async function requireStaff(canWrite = false) {
 }
 
 export async function requireCustomer(loanId?: string) {
-  const { claims, supabase } = await getSession();
-  const phone = normalizePhone(claims?.phone);
-  if (!phone || !supabase) redirect(loanId ? `/?ho-so=${loanId}` : "/");
-  return { phone, supabase };
+  const session = await getCustomerLookup();
+  if (!session || (loanId && session.loanId && loanId !== session.loanId)) {
+    redirect(loanId ? `/?ho-so=${loanId}` : "/");
+  }
+  return session;
 }
 
-export async function readLoan(supabase: Supabase, id: string, phone?: string) {
+export async function readLoan(supabase: Supabase, id: string) {
   if (!isLoanId(id)) notFound();
-  const query = supabase.from("loans").select(loanColumns).eq("id", id);
-  if (phone) query.eq("phone", phone);
-  const { data, error } = await query.maybeSingle();
+  const { data, error } = await supabase.from("loans").select(loanColumns).eq("id", id).maybeSingle();
   if (error) throw new Error("Không thể tải hồ sơ.");
   return data;
 }

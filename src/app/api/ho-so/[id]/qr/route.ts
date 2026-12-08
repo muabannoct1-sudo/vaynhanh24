@@ -1,5 +1,6 @@
 import QRCode from "qrcode";
-import { getSession } from "@/lib/supabase/server";
+import { customerLoans, getCustomerLookup } from "@/lib/customer-lookup";
+import { getStaff } from "@/lib/supabase/server";
 import { isLoanId, paymentDue } from "@/lib/loans";
 import { vietQrPayload } from "@/lib/vietqr";
 
@@ -8,14 +9,24 @@ const responseHeaders = {
   "X-Content-Type-Options": "nosniff",
 };
 
+const qrColumns = "status,pay_amount,bank_code,account_no,transfer_note,qr_mode,qr_image";
+
+async function readQrLoan(id: string) {
+  const lookup = await getCustomerLookup();
+  if (lookup && (!lookup.loanId || lookup.loanId === id)) {
+    const result = await customerLoans(lookup, id).select(qrColumns).maybeSingle();
+    if (result.data || result.error) return result;
+  }
+
+  const staff = await getStaff();
+  if (!staff?.hasMfa) return { data: null, error: null };
+  return staff.supabase.from("loans").select(qrColumns).eq("id", id).maybeSingle();
+}
+
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!isLoanId(id)) return new Response(null, { status: 404, headers: responseHeaders });
-  const { supabase, claims } = await getSession();
-  if (!claims || !supabase) return new Response(null, { status: 404, headers: responseHeaders });
-
-  const { data, error } = await supabase.from("loans")
-    .select("status,pay_amount,bank_code,account_no,transfer_note,qr_mode,qr_image").eq("id", id).maybeSingle();
+  const { data, error } = await readQrLoan(id);
   if (error) return new Response(null, { status: 503, headers: responseHeaders });
   if (!data || !paymentDue(data)) return new Response(null, { status: 404, headers: responseHeaders });
 

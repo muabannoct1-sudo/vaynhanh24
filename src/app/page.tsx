@@ -1,17 +1,13 @@
 import Link from "next/link";
-import { FileText, QrCode, ShieldCheck } from "lucide-react";
-import { redirect } from "next/navigation";
-import { PhoneForm } from "@/components/auth-forms";
+import { CheckCircle2, Clock, Info, QrCode, ShieldCheck, Zap } from "lucide-react";
 import { Brand, Panel, SignOut } from "@/components/layout";
-import { authFormProps } from "@/lib/access";
-import { isLoanId, normalizePhone } from "@/lib/loans";
-import { getSession } from "@/lib/supabase/server";
+import { PhoneForm } from "@/components/phone-form";
+import { getCustomerLookup, lookupConfig } from "@/lib/customer-lookup";
+import { isLoanId } from "@/lib/loans";
 
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const [{ claims }, params, authProps] = await Promise.all([getSession(), searchParams, authFormProps()]);
+  const [session, params] = await Promise.all([getCustomerLookup(), searchParams]);
   const loanId = isLoanId(params["ho-so"]) ? params["ho-so"] : undefined;
-  const loggedIn = Boolean(normalizePhone(claims?.phone));
-  if (loanId && loggedIn) redirect(`/ho-so/${loanId}`);
 
   return (
     <div className="page">
@@ -19,32 +15,76 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <div className="hero-inner">
           <div className="topbar">
             <Brand />
-            <Link href="/quan-tri" className="header-button" prefetch={false}>Quản trị</Link>
+            <Link href="/quan-tri" className="header-pill" prefetch={false} title="VN24">
+              <Zap size={11} fill="currentColor" />
+              <span>VN24</span>
+            </Link>
           </div>
-          <h1>Tra cứu khoản vay<br />VayNhanh24</h1>
-          <p>Xem hồ sơ, theo dõi kỳ hạn và tra cứu thông tin chuyển khoản trên điện thoại.</p>
+
+          <div>
+            <span className="hero-badge">Giải ngân siêu tốc • Minh bạch 100%</span>
+            <h1>Hỗ trợ tài chính nhanh chóng ngay trên điện thoại</h1>
+            <p className="hero-lead">
+              Tra cứu hợp đồng, theo dõi lịch thanh toán và quét mã QR thanh toán khoản vay mọi lúc mọi nơi chỉ với số điện thoại đăng ký.
+            </p>
+          </div>
+
           <ul className="features">
-            <li><FileText size={18} /> Hồ sơ khoản vay</li>
-            <li><ShieldCheck size={18} /> Xác thực SMS</li>
-            <li><QrCode size={18} /> Thanh toán QR</li>
+            <li>
+              <span className="feature-icon amber"><Clock size={16} /></span>
+              <span className="feature-title">Duyệt 5 phút</span>
+              <span className="feature-sub">Tự động 24/7</span>
+            </li>
+            <li>
+              <span className="feature-icon emerald"><ShieldCheck size={16} /></span>
+              <span className="feature-title">Bảo mật cao</span>
+              <span className="feature-sub">An toàn tuyệt đối</span>
+            </li>
+            <li>
+              <span className="feature-icon sky"><QrCode size={16} /></span>
+              <span className="feature-title">QR Tiện lợi</span>
+              <span className="feature-sub">Xác nhận tức thì</span>
+            </li>
           </ul>
         </div>
       </header>
-      <main className="content">
-        <Panel title="Tra cứu & thanh toán khoản vay">
+
+      <main className="content home-content">
+        <Panel
+          home
+          title="Tra cứu & Thanh toán khoản vay"
+          subtitle="Nhập số điện thoại đã đăng ký hồ sơ để xem chi tiết"
+        >
           {params.loan != null && (
-            <p className="message">Liên kết từ ứng dụng cũ đã hết hiệu lực. Đăng nhập để tra cứu hồ sơ đã chuyển sang hệ thống mới.</p>
+            <p className="message">
+              <Info size={15} />
+              <span>Liên kết từ ứng dụng cũ đã hết hiệu lực. Nhập số điện thoại để tra cứu hồ sơ đã chuyển sang hệ thống mới.</span>
+            </p>
           )}
-          {loanId && <p className="message">Xác thực số điện thoại đã đăng ký để mở hồ sơ được chia sẻ.</p>}
-          {loggedIn ? (
+          {loanId && (
+            <p className="message">
+              <Info size={15} />
+              <span>Hệ thống đã tìm thấy hồ sơ hợp đồng của bạn. Vui lòng nhập đúng <strong>Số điện thoại</strong> đã đăng ký để mở thông tin thanh toán.</span>
+            </p>
+          )}
+          <PhoneForm enabled={Boolean(lookupConfig())} loanId={loanId} />
+          {session && !loanId && (
             <div className="actions">
-              <Link href="/ho-so" className="button primary" prefetch={false}>Xem hồ sơ của tôi</Link>
+              <Link href="/ho-so" className="button secondary small" prefetch={false}>Xem hồ sơ của tôi</Link>
               <SignOut />
             </div>
-          ) : <PhoneForm {...authProps} loanId={loanId} />}
+          )}
         </Panel>
+
+        <footer className="home-footer">
+          <div className="trust-badges">
+            <span><CheckCircle2 size={13} /> Không phí ẩn</span>
+            <span><CheckCircle2 size={13} /> Hỗ trợ 24/7</span>
+            <span><CheckCircle2 size={13} /> Bảo mật SSL</span>
+          </div>
+          <p className="copyright">© {new Date().getFullYear()} VayNhanh24 Financial Services. Mọi quyền được bảo lưu.</p>
+        </footer>
       </main>
-      <footer>© {new Date().getFullYear()} VayNhanh24</footer>
     </div>
   );
 }

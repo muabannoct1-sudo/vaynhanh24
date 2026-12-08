@@ -1,17 +1,17 @@
 import { PageShell, Pagination, Panel } from "@/components/layout";
 import { LoanList } from "@/components/loan-list";
 import { requireCustomer } from "@/lib/access";
+import { customerLoans } from "@/lib/customer-lookup";
 import { pageNumber, pageSize } from "@/lib/loans";
 
 export const metadata = { title: "Hồ sơ của tôi" };
 
 export default async function CustomerLoans({ searchParams }: { searchParams: Promise<{ trang?: string }> }) {
-  const [{ supabase, phone }, params] = await Promise.all([requireCustomer(), searchParams]);
+  const [session, params] = await Promise.all([requireCustomer(), searchParams]);
   const page = pageNumber(params.trang);
   const start = (page - 1) * pageSize;
-  const { data, error } = await supabase.from("loans")
-    .select("id,contract_code,full_name,phone,status,pay_amount").eq("phone", phone)
-    .order("created_at", { ascending: false }).order("id", { ascending: false }).range(start, start + pageSize);
+  const { data, error } = await customerLoans(session, undefined, start)
+    .select("id,contract_code,full_name,phone,status,pay_amount");
   if (error) throw new Error("Không thể tải danh sách hồ sơ.");
 
   return (

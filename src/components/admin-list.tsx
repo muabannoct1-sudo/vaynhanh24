@@ -13,20 +13,31 @@ export function AdminList({ loans }: { loans: LoanSummary[] }) {
   return (
     <div className="stack">
       <form action={action} className="search-form">
-        <label className="field">Tìm theo tên, số điện thoại hoặc mã hợp đồng
-          <span className="input-icon"><Search size={17} /><input type="search" name="q" maxLength={80}
-            defaultValue={state.search} placeholder="Tìm hồ sơ" /></span>
+        <label className="field">
+          <span className="input-icon">
+            <Search size={14} />
+            <input
+              type="search"
+              name="q"
+              maxLength={80}
+              defaultValue={state.search}
+              placeholder="Tìm nhanh theo tên, SĐT hoặc mã hợp đồng..."
+              aria-label="Tìm theo tên, số điện thoại hoặc mã hợp đồng"
+            />
+          </span>
         </label>
-        <button className="button primary" disabled={pending}>{pending ? "Đang tìm…" : "Tìm kiếm"}</button>
+        <button className="button primary small" disabled={pending}>
+          {pending ? "Đang tìm…" : "Tìm"}
+        </button>
       </form>
       <FormError error={state.error} />
       <LoanList loans={state.rows.slice(0, pageSize)} staff />
       {(state.page > 1 || state.rows.length > pageSize) && (
         <form action={action} className="pagination" aria-label="Phân trang hồ sơ">
           <input type="hidden" name="q" value={state.search} />
-          {state.page > 1 && <button className="button secondary" name="page" value={state.page - 1} disabled={pending}>Trang trước</button>}
+          {state.page > 1 && <button className="button secondary small" name="page" value={state.page - 1} disabled={pending}>Trang trước</button>}
           <span>Trang {state.page}</span>
-          {state.rows.length > pageSize && <button className="button secondary" name="page" value={state.page + 1} disabled={pending}>Trang sau</button>}
+          {state.rows.length > pageSize && <button className="button secondary small" name="page" value={state.page + 1} disabled={pending}>Trang sau</button>}
         </form>
       )}
     </div>
@@ -37,13 +48,13 @@ export function ImportForm() {
   const [state, action, pending] = useActionState(importLoans, {});
   return (
     <form action={action} className="stack">
-      <p>Tải lên danh sách JSON xuất từ bản HTML cũ. Hệ thống bỏ qua hồ sơ mẫu và mã hợp đồng đã tồn tại.</p>
+      <p className="section-subtitle">Tải lên danh sách JSON xuất từ bản HTML cũ. Hệ thống bỏ qua hồ sơ mẫu và mã hợp đồng đã tồn tại.</p>
       <label className="field">Tệp hồ sơ JSON
         <input type="file" name="legacy_file" accept=".json,application/json" required />
       </label>
       <FormError error={state.error} />
       {state.summary && <p className="message success" role="status">{state.summary}</p>}
-      <button className="button primary" disabled={pending}>{pending ? "Đang nhập…" : "Nhập hồ sơ"}</button>
+      <button className="button primary full" disabled={pending}>{pending ? "Đang nhập…" : "Nhập hồ sơ"}</button>
     </form>
   );
 }

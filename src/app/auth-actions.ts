@@ -1,10 +1,10 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { isLoanId, normalizePhone } from "@/lib/loans";
+import { isLoanId } from "@/lib/loans";
 import { getStaff, getSupabase } from "@/lib/supabase/server";
 
-type AuthState = { error?: string; phone?: string };
+type AuthState = { error?: string };
 type MfaState = {
   error?: string;
   setup?: { id: string; secret: string; qr: string };
@@ -16,39 +16,6 @@ const invalidCode = "Mã xác thực không đúng hoặc đã hết hạn. Vui 
 function captcha(form: FormData) {
   const token = form.get("captcha");
   return typeof token === "string" && token.length <= 2048 ? token : "";
-}
-
-export async function sendSms(_: AuthState, form: FormData): Promise<AuthState> {
-  const phone = normalizePhone(form.get("phone"));
-  if (!phone) return { error: "Nhập số di động Việt Nam đã đăng ký với hồ sơ." };
-
-  const captchaToken = captcha(form);
-  if (process.env.TURNSTILE_SITE_KEY && !captchaToken) return { error: "Vui lòng hoàn thành bước xác minh." };
-  const supabase = await getSupabase(true);
-  if (!supabase) return unavailable;
-
-  const { error } = await supabase.auth.signInWithOtp({
-    phone: "+" + phone,
-    options: { captchaToken, channel: "sms" },
-  });
-  if (error) {
-    return { error: "Chưa gửi được mã SMS. Kiểm tra số điện thoại và thử lại sau ít phút.", phone };
-  }
-  return { phone };
-}
-
-export async function verifySms(_: AuthState, form: FormData): Promise<AuthState> {
-  const phone = normalizePhone(form.get("phone"));
-  const token = String(form.get("code") ?? "").trim();
-  if (!phone || !/^\d{6}$/.test(token)) return { error: "Nhập mã SMS gồm 6 chữ số." };
-  const supabase = await getSupabase(true);
-  if (!supabase) return unavailable;
-
-  const { error } = await supabase.auth.verifyOtp({ phone: "+" + phone, token, type: "sms" });
-  if (error) return { error: invalidCode };
-
-  const loanId = form.get("loanId");
-  redirect(isLoanId(loanId) ? `/ho-so/${loanId}` : "/ho-so");
 }
 
 export async function signInStaff(_: AuthState, form: FormData): Promise<AuthState> {

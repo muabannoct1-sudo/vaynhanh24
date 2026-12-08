@@ -17,18 +17,30 @@ export default async function AdminLoan({ params, searchParams }: {
   if (!loan) notFound();
   if (query["xem-truoc"] === "1") {
     return (
-      <PageShell title={loan.full_name} subtitle={loan.contract_code} back={`/quan-tri/ho-so/${id}`}>
+      <PageShell
+        eyebrow="Xin chào khách hàng,"
+        title={loan.full_name}
+        badge={loan.status}
+        back={`/quan-tri/ho-so/${id}`}
+      >
         <LoanDetails loan={loan} />
       </PageShell>
     );
   }
 
   return (
-    <PageShell title={loan.full_name} subtitle={loan.contract_code} back="/quan-tri" staff logout>
-      {query["da-luu"] === "1" && <p className="message success" role="status">Đã lưu hồ sơ.</p>}
+    <PageShell
+      eyebrow="Hồ sơ khách hàng,"
+      title={loan.full_name}
+      badge={loan.status}
+      back="/quan-tri"
+      staff
+      logout
+    >
+      {query["da-luu"] === "1" && <p className="message success" role="status">Đã lưu hồ sơ thành công!</p>}
       <div className="actions">
-        <Link className="button primary" href={`/quan-tri/ho-so/${id}/sua`} prefetch={false}><Pencil size={16} /> Chỉnh sửa hồ sơ</Link>
-        <Link className="button secondary" href={`/quan-tri/ho-so/${id}?xem-truoc=1`} prefetch={false}><Eye size={16} /> Xem trước cho khách</Link>
+        <Link className="button primary small" href={`/quan-tri/ho-so/${id}/sua`} prefetch={false}><Pencil size={13} /> Chỉnh sửa hồ sơ</Link>
+        <Link className="button secondary small" href={`/quan-tri/ho-so/${id}?xem-truoc=1`} prefetch={false}><Eye size={13} /> Xem thử trang khách</Link>
         <DeleteLoan loan={{ id, version: loan.version, contract_code: loan.contract_code }} />
       </div>
       <ShareLoan id={loan.id} />
