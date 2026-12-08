@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, Zap } from "lucide-react";
 import type { ReactNode } from "react";
+import { AdminNav } from "@/components/admin/admin-nav";
 import { getLoanStatusTone } from "@/lib/loans";
 import { ROUTES } from "@/lib/routes";
 import { Brand } from "./brand";
@@ -19,6 +20,7 @@ export function PageShell({
   badge,
   back,
   staff,
+  narrow,
   logout,
 }: {
   children: ReactNode;
@@ -28,9 +30,11 @@ export function PageShell({
   badge?: string;
   back?: string;
   staff?: boolean;
+  narrow?: boolean;
   logout?: boolean | "staff";
 }) {
   const isStaffLogout = Boolean(staff || logout === "staff");
+  const contentClass = narrow ? "content narrow stack roomy" : "content stack roomy";
 
   return (
     <div className={staff ? "page wide" : "page"}>
@@ -71,9 +75,11 @@ export function PageShell({
             </div>
             {badge && <span className={badgeClassName(badge)}>{badge}</span>}
           </div>
+
+          {staff && <AdminNav />}
         </div>
       </header>
-      <main className="content stack roomy">{children}</main>
+      <main className={contentClass}>{children}</main>
     </div>
   );
 }

@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Banknote, QrCode, Save, UserRound } from "lucide-react";
+import { Banknote, Check, Landmark, QrCode, Save, UserRound } from "lucide-react";
 import { useActionState, useState } from "react";
 import { saveLoan } from "@/actions/loans";
 import { FormError } from "@/components/ui/form-error";
-import type { Loan, LoanInput } from "@/lib/database";
+import { Panel } from "@/components/ui/panel";
+import type { BankAccount, Loan, LoanInput } from "@/lib/database";
 import {
   banks,
   DEFAULT_LOAN_TERM,
@@ -35,16 +36,45 @@ const defaultValues: LoanInput = {
   qr_mode: "auto",
 };
 
-export function LoanEditorForm({ loan }: { loan?: Loan }) {
+export function LoanEditorForm({
+  loan,
+  savedBanks = [],
+}: {
+  loan?: Loan;
+  savedBanks?: BankAccount[];
+}) {
+  const defaultBank = !loan ? (savedBanks.find((b) => b.is_default) ?? savedBanks[0]) : undefined;
+
   const [values, setValues] = useState(() => ({
     ...defaultValues,
+    ...(defaultBank
+      ? {
+          bank_code: defaultBank.bank_code,
+          bank_name: defaultBank.bank_name,
+          account_no: defaultBank.account_no,
+          account_name: defaultBank.account_name,
+        }
+      : {}),
     ...loan,
     phone: loan ? displayPhone(loan.phone) : "",
     total_loan: loan ? String(loan.total_loan) : "",
     pay_amount: loan ? String(loan.pay_amount) : "",
   }));
   const [file, setFile] = useState<File>();
-  const [customBank, setCustomBank] = useState(() => !getBank(loan?.bank_code ?? defaultValues.bank_code));
+  const [customBank, setCustomBank] = useState(
+    () => !getBank((loan ?? defaultBank)?.bank_code ?? defaultValues.bank_code),
+  );
+
+  function applySavedBank(bank: BankAccount) {
+    setCustomBank(!getBank(bank.bank_code));
+    setValues((prev) => ({
+      ...prev,
+      bank_code: bank.bank_code,
+      bank_name: bank.bank_name,
+      account_no: bank.account_no,
+      account_name: bank.account_name,
+    }));
+  }
 
   const [state, action, pending] = useActionState(
     async (previous: Awaited<ReturnType<typeof saveLoan>>, form: FormData) => {
@@ -83,8 +113,7 @@ export function LoanEditorForm({ loan }: { loan?: Loan }) {
         </>
       )}
 
-      <fieldset className="panel stack">
-        <legend><UserRound size={16} /> Thông tin khách hàng</legend>
+      <Panel title="Thông tin khách hàng" icon={<UserRound size={15} />} iconTone="blue">
         {textField("full_name", "Họ và tên", 100, true)}
         <div className="form-grid">
           <label className="field">
@@ -113,10 +142,9 @@ export function LoanEditorForm({ loan }: { loan?: Loan }) {
             ))}
           </select>
         </label>
-      </fieldset>
+      </Panel>
 
-      <fieldset className="panel stack">
-        <legend><Banknote size={16} /> Thông tin khoản vay</legend>
+      <Panel title="Thông tin khoản vay" icon={<Banknote size={15} />} iconTone="amber">
         <div className="form-grid">
           {([
             ["total_loan", "Tổng khoản vay (VNĐ)"],
@@ -140,10 +168,49 @@ export function LoanEditorForm({ loan }: { loan?: Loan }) {
           {textField("due_date", "Ngày đến hạn", 60)}
           {textField("loan_term", "Kỳ hạn / Ghi chú", 100)}
         </div>
-      </fieldset>
+      </Panel>
 
-      <fieldset className="panel stack">
-        <legend><QrCode size={16} /> Thông tin thanh toán</legend>
+      <Panel title="Thông tin thanh toán" icon={<QrCode size={15} />} iconTone="emerald">
+        <div className="saved-banks-box">
+          <div className="saved-banks-header">
+            <span className="saved-banks-title">
+              <Landmark size={13} />
+              <span>Chọn nhanh tài khoản đã lưu</span>
+            </span>
+            <Link href={ROUTES.adminBanks} className="saved-banks-manage" prefetch={false}>
+              Quản lý TK ngân hàng →
+            </Link>
+          </div>
+          {savedBanks.length > 0 ? (
+            <div className="saved-banks-chips">
+              {savedBanks.map((bank) => {
+                const isSelected =
+                  values.bank_code === bank.bank_code && values.account_no === bank.account_no;
+                return (
+                  <button
+                    key={bank.id}
+                    type="button"
+                    className={isSelected ? "bank-chip active" : "bank-chip"}
+                    onClick={() => applySavedBank(bank)}
+                  >
+                    <span className="bank-chip-top">
+                      {isSelected && <Check size={12} />}
+                      <strong>{bank.label || bank.bank_name}</strong>
+                    </span>
+                    <span className="bank-chip-sub">
+                      {bank.bank_code} • {bank.account_no}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="hint">
+              Chưa lưu tài khoản nào. Bấm <strong>Quản lý TK ngân hàng</strong> để lưu sẵn STK của bạn và tự động điền cho các lần sau.
+            </p>
+          )}
+        </div>
+
         <label className="field">
           Ngân hàng nhận tiền
           <select
@@ -215,7 +282,7 @@ export function LoanEditorForm({ loan }: { loan?: Loan }) {
             </span>
           </label>
         )}
-      </fieldset>
+      </Panel>
 
       <FormError error={state.error} />
       <div className="actions">

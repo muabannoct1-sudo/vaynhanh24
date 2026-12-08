@@ -10,55 +10,59 @@ export function LoanDetails({ loan }: { loan: Loan }) {
   const qrDownloadUrl = ROUTES.loanQrDownload(loan.id, loan.version);
   const statusClass = `status-${getLoanStatusTone(loan.status)}`;
 
+  const showQr = paymentDue(loan);
+
   return (
-    <>
-      <Panel
-        title="Thông tin khách hàng"
-        icon={<UserRound size={15} />}
-        iconTone="blue"
-        badge={`HĐ: ${loan.contract_code}`}
-      >
-        <dl className="info-rows">
-          <div className="info-row">
-            <dt>Họ và tên:</dt>
-            <dd className="strong-name">{loan.full_name || "—"}</dd>
-          </div>
-          <div className="info-row">
-            <dt>Số điện thoại:</dt>
-            <dd>{displayPhone(loan.phone) || "—"}</dd>
-          </div>
-          <div className="info-row">
-            <dt>Trạng thái hồ sơ:</dt>
-            <dd className={statusClass}>{loan.status || "—"}</dd>
-          </div>
-        </dl>
-      </Panel>
+    <div className={showQr ? "loan-details-grid" : "loan-details-grid single"}>
+      <div className="stack roomy">
+        <Panel
+          title="Thông tin khách hàng"
+          icon={<UserRound size={15} />}
+          iconTone="blue"
+          badge={`HĐ: ${loan.contract_code}`}
+        >
+          <dl className="info-rows">
+            <div className="info-row">
+              <dt>Họ và tên:</dt>
+              <dd className="strong-name">{loan.full_name || "—"}</dd>
+            </div>
+            <div className="info-row">
+              <dt>Số điện thoại:</dt>
+              <dd>{displayPhone(loan.phone) || "—"}</dd>
+            </div>
+            <div className="info-row">
+              <dt>Trạng thái hồ sơ:</dt>
+              <dd className={statusClass}>{loan.status || "—"}</dd>
+            </div>
+          </dl>
+        </Panel>
 
-      <Panel title="Thông tin khoản vay" icon={<Banknote size={15} />} iconTone="amber">
-        <div className="balance-banner">
-          <div>
-            <p className="balance-label">Số tiền cần thanh toán</p>
-            <p className="balance-amount">{formatVnd(payableAmount(loan))}</p>
+        <Panel title="Thông tin khoản vay" icon={<Banknote size={15} />} iconTone="amber">
+          <div className="balance-banner">
+            <div>
+              <p className="balance-label">Số tiền cần thanh toán</p>
+              <p className="balance-amount">{formatVnd(payableAmount(loan))}</p>
+            </div>
+            <div className="balance-due">
+              <p className="balance-label">Hạn thanh toán</p>
+              <p className="balance-date">{loan.due_date || "—"}</p>
+            </div>
           </div>
-          <div className="balance-due">
-            <p className="balance-label">Hạn thanh toán</p>
-            <p className="balance-date">{loan.due_date || "—"}</p>
-          </div>
-        </div>
 
-        <div className="stat-grid">
-          <div className="stat-box">
-            <p className="stat-box-label">Tổng khoản vay</p>
-            <p className="stat-box-value">{formatVnd(loan.total_loan)}</p>
+          <div className="stat-grid">
+            <div className="stat-box">
+              <p className="stat-box-label">Tổng khoản vay</p>
+              <p className="stat-box-value">{formatVnd(loan.total_loan)}</p>
+            </div>
+            <div className="stat-box">
+              <p className="stat-box-label">Kỳ hạn / Ghi chú</p>
+              <p className="stat-box-value">{loan.loan_term || "—"}</p>
+            </div>
           </div>
-          <div className="stat-box">
-            <p className="stat-box-label">Kỳ hạn / Ghi chú</p>
-            <p className="stat-box-value">{loan.loan_term || "—"}</p>
-          </div>
-        </div>
-      </Panel>
+        </Panel>
+      </div>
 
-      {paymentDue(loan) && (
+      {showQr && (
         <Panel
           title="Thanh toán & Mã QR"
           icon={<QrCode size={15} />}
@@ -111,6 +115,6 @@ export function LoanDetails({ loan }: { loan: Loan }) {
           </div>
         </Panel>
       )}
-    </>
+    </div>
   );
 }

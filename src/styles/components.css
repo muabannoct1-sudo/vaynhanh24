@@ -1,16 +1,23 @@
 .content {
   position: relative;
   z-index: 20;
-  margin-top: -1.85rem;
-  padding: 0 1rem 2rem;
+  width: 100%;
+  max-width: 1040px;
+  margin: -1.85rem auto 0;
+  padding: 0 1rem 2.25rem;
   flex: 1;
   display: flex;
   flex-direction: column;
 }
 
+.content.narrow {
+  max-width: 540px;
+}
+
 .content.home-content {
+  max-width: 560px;
   margin-top: -1.65rem;
-  padding: 0 1.25rem 1.5rem;
+  padding: 0 1.25rem 2rem;
   justify-content: space-between;
 }
 
@@ -29,7 +36,7 @@
   margin: 0;
   padding: 1.1rem;
   border: 1px solid var(--border);
-  border-radius: 1.5rem;
+  border-radius: 0.875rem;
   background: var(--surface);
   box-shadow:
     0 4px 16px -4px rgba(15, 23, 42, 0.06),
@@ -140,10 +147,10 @@
 .field select {
   width: 100%;
   min-width: 0;
-  padding: 0.68rem 0.82rem;
+  padding: 0.65rem 0.82rem;
   background: #f8fafc;
   border: 1.5px solid var(--border-input);
-  border-radius: 0.85rem;
+  border-radius: 0.5rem;
   color: var(--ink-strong);
   font-size: 0.8125rem;
   font-weight: 600;
@@ -152,7 +159,7 @@
 
 .home-panel .field input {
   padding: 0.875rem 1rem;
-  border-radius: 1rem;
+  border-radius: 0.625rem;
   font-size: 0.9rem;
 }
 
@@ -212,24 +219,6 @@
   gap: 0.65rem;
 }
 
-fieldset.panel {
-  border: 1px solid var(--border);
-}
-
-legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0 0.4rem;
-  font-size: 0.875rem;
-  font-weight: 700;
-  color: var(--ink-strong);
-}
-
-legend svg {
-  color: var(--blue-700);
-}
-
 /* Buttons */
 .button {
   display: inline-flex;
@@ -237,9 +226,9 @@ legend svg {
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 0.75rem 1rem;
+  padding: 0.7rem 1rem;
   border: 1px solid transparent;
-  border-radius: 1rem;
+  border-radius: 0.5rem;
   font-size: 0.8125rem;
   font-weight: 700;
   line-height: 1.25;
@@ -325,9 +314,9 @@ legend svg {
 }
 
 .button.small {
-  padding: 0.42rem 0.78rem;
-  border-radius: 0.78rem;
-  font-size: 11.5px;
+  padding: 0.48rem 0.85rem;
+  border-radius: 0.5rem;
+  font-size: 0.8rem;
 }
 
 .button.copy-outline {
@@ -406,8 +395,8 @@ legend svg {
 
 /* Messages & Feedback */
 .message {
-  padding: 0.75rem 0.875rem;
-  border-radius: 1rem;
+  padding: 0.7rem 0.875rem;
+  border-radius: 0.625rem;
   background: var(--blue-50);
   border: 1px solid #bfdbfe;
   color: var(--blue-800);
@@ -476,11 +465,11 @@ legend svg {
 
 /* Home Footer */
 .home-footer {
-  margin-top: 1.5rem;
+  padding: 1.25rem 1.25rem 1.75rem;
   text-align: center;
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.45rem;
 }
 
 .trust-badges {
@@ -507,6 +496,44 @@ legend svg {
 .copyright {
   font-size: 11px;
   color: var(--subtle);
+}
+
+@media (min-width: 640px) {
+  .content {
+    margin-top: -2.4rem;
+    padding: 0 2rem 3rem;
+  }
+
+  .content.home-content {
+    margin-top: -2.5rem;
+    padding: 0 2rem 2.5rem;
+  }
+
+  .panel {
+    padding: 1.4rem 1.5rem;
+  }
+
+  .panel.home-panel {
+    padding: 1.75rem;
+  }
+
+  .section-title {
+    font-size: 1rem;
+  }
+
+  .home-panel .section-title {
+    font-size: 1.15rem;
+  }
+
+  .field {
+    font-size: 0.84rem;
+  }
+
+  .field input,
+  .field select {
+    font-size: 0.875rem;
+    padding: 0.75rem 0.9rem;
+  }
 }
 
 @media (max-width: 360px) {

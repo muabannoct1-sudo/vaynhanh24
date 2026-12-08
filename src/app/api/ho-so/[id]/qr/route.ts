@@ -19,7 +19,7 @@ async function readQrLoan(id: string) {
   }
 
   const staff = await getStaff();
-  if (!staff?.hasMfa) return { data: null, error: null };
+  if (!staff || staff.needsMfa) return { data: null, error: null };
   return staff.supabase.from("loans").select(qrColumns).eq("id", id).maybeSingle();
 }
 

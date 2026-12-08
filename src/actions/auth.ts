@@ -1,11 +1,14 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
+import { requireStaff } from "@/lib/access";
 import { isLoanId } from "@/lib/loans";
 import { ROUTES } from "@/lib/routes";
 import { getStaff, getSupabase } from "@/lib/supabase/server";
 
-export type AuthActionState = { error?: string };
+export type AuthActionState = { error?: string; success?: string };
 export type MfaActionState = {
   error?: string;
   setup?: { id: string; secret: string; qr: string };
@@ -48,7 +51,7 @@ export async function signInStaff(_: AuthActionState, form: FormData): Promise<A
 export async function enrollMfa(): Promise<MfaActionState> {
   const staff = await getStaff(true);
   if (!staff) redirect(ROUTES.adminLogin);
-  if (staff.hasMfa) redirect(ROUTES.admin);
+  if (staff.mfaEnabled) redirect(ROUTES.adminMfa);
 
   const auth = staff.supabase.auth.mfa;
   const current = await auth.listFactors();
@@ -71,7 +74,7 @@ export async function enrollMfa(): Promise<MfaActionState> {
 export async function verifyMfa(_: MfaActionState, form: FormData): Promise<MfaActionState> {
   const staff = await getStaff(true);
   if (!staff) redirect(ROUTES.adminLogin);
-  if (staff.hasMfa) redirect(ROUTES.admin);
+  if (staff.mfaEnabled && staff.hasMfa) redirect(ROUTES.admin);
 
   const factorId = form.get("factorId");
   const code = String(form.get("code") ?? "").trim();
@@ -81,7 +84,87 @@ export async function verifyMfa(_: MfaActionState, form: FormData): Promise<MfaA
 
   const { error } = await staff.supabase.auth.mfa.challengeAndVerify({ factorId, code });
   if (error) return { error: INVALID_CODE };
+
+  revalidatePath(ROUTES.admin);
+  revalidatePath(ROUTES.adminMfa);
   redirect(ROUTES.admin);
+}
+
+export async function disableMfa(): Promise<AuthActionState> {
+  const staff = await getStaff(true);
+  if (!staff) redirect(ROUTES.adminLogin);
+  if (!staff.mfaEnabled) redirect(ROUTES.adminMfa);
+  if (!staff.hasMfa) {
+    return { error: "Cần xác minh mã 2 lớp trước khi tắt tính năng này." };
+  }
+
+  const auth = staff.supabase.auth.mfa;
+  const current = await auth.listFactors();
+  if (current.error) return UNAVAILABLE;
+
+  for (const factor of current.data.totp) {
+    const removed = await auth.unenroll({ factorId: factor.id });
+    if (removed.error) return { error: "Không thể tắt xác thực hai lớp. Vui lòng thử lại." };
+  }
+
+  await staff.supabase.auth.refreshSession();
+  revalidatePath(ROUTES.admin);
+  revalidatePath(ROUTES.adminMfa);
+  redirect(ROUTES.adminMfa);
+}
+
+export async function updateStaffEmail(
+  _: AuthActionState,
+  form: FormData,
+): Promise<AuthActionState> {
+  const supabase = await requireStaff(true);
+  const nextEmail = String(form.get("email") ?? "").trim().toLowerCase();
+  const parsed = z.email().max(254).safeParse(nextEmail);
+  if (!parsed.success) {
+    return { error: "Nhập địa chỉ email (Gmail) hợp lệ." };
+  }
+
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData.user) {
+    return { error: "Không thể xác định tài khoản hiện tại. Vui lòng đăng nhập lại." };
+  }
+  if (userData.user.email?.toLowerCase() === nextEmail) {
+    return { error: "Email mới đang trùng với email hiện tại." };
+  }
+
+  const { error } = await supabase.auth.updateUser({ email: nextEmail });
+  if (error) {
+    return { error: "Không thể đổi email. Email có thể đã được sử dụng hoặc chưa hợp lệ." };
+  }
+
+  revalidatePath(ROUTES.adminAccount);
+  return {
+    success: `Đã gửi yêu cầu đổi email sang ${nextEmail}. Vui lòng kiểm tra hộp thư (cả email cũ và mới nếu Supabase yêu cầu xác nhận) để hoàn tất.`,
+  };
+}
+
+export async function updateStaffPassword(
+  _: AuthActionState,
+  form: FormData,
+): Promise<AuthActionState> {
+  const supabase = await requireStaff(true);
+  const newPassword = String(form.get("new_password") ?? "");
+  const confirmPassword = String(form.get("confirm_password") ?? "");
+
+  if (newPassword.length < 8 || newPassword.length > 256) {
+    return { error: "Mật khẩu mới phải có từ 8 đến 256 ký tự." };
+  }
+  if (newPassword !== confirmPassword) {
+    return { error: "Mật khẩu xác nhận không khớp." };
+  }
+
+  const { error } = await supabase.auth.updateUser({ password: newPassword });
+  if (error) {
+    return { error: "Không thể đổi mật khẩu. Vui lòng chọn mật khẩu mạnh hơn và thử lại." };
+  }
+
+  revalidatePath(ROUTES.adminAccount);
+  return { success: "Đã cập nhật mật khẩu đăng nhập thành công!" };
 }
 
 export async function signOut(form: FormData) {

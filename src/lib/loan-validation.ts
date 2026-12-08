@@ -54,34 +54,6 @@ export function parseLoanForm(form: FormData) {
   return loanSchema.safeParse(Object.fromEntries(Object.keys(loanShape).map((key) => [key, form.get(key)])));
 }
 
-export function parseLegacyLoan(value: unknown) {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
-  const old = value as Record<string, unknown>;
-  if (old.id === "default_order_1" && old.fullName === "Nguyễn Văn An" && old.contractCode === "#VN24-8892"
-    && old.phone === "0912345678" && old.accountNo === "0988776655") {
-    return { sample: true as const };
-  }
-  return {
-    loan: loanSchema.safeParse({
-      full_name: old.fullName,
-      phone: old.phone,
-      contract_code: old.contractCode,
-      status: old.status,
-      total_loan: old.totalLoan,
-      pay_amount: old.payAmount,
-      due_date: old.dueDate,
-      loan_term: old.loanTerm,
-      bank_code: old.bankCode,
-      bank_name: old.bankName,
-      account_no: old.accountNo,
-      account_name: old.accountName,
-      transfer_note: old.transferNote,
-      qr_mode: old.qrMode,
-    }),
-    qr: old.customQrDataUrl,
-  };
-}
-
 export async function normalizeQrImage(bytes: Buffer) {
   if (bytes.length === 0 || bytes.length > maxQrBytes) return null;
   try {

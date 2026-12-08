@@ -53,8 +53,8 @@ export function payableAmount(loan: { status: string; pay_amount: number }) {
 }
 
 export function getLoanStatusTone(status: string): LoanStatusTone {
-  if (status === "Sắp đến hạn" || status === "Chờ thanh toán kỳ này") return "warn";
-  if (status === settledStatus) return "neutral";
+  if (status === "Sắp đến hạn" || status === "Chờ thanh toán kỳ này" || status === "Cần xác minh") return "warn";
+  if (status === settledStatus || status === "Đang tắt 2FA") return "neutral";
   return "active";
 }
 

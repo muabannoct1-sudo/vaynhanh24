@@ -20,7 +20,7 @@ export async function authFormProps() {
 export async function requireStaff(canWrite = false) {
   const staff = await getStaff(canWrite);
   if (!staff) redirect(ROUTES.adminLogin);
-  if (!staff.hasMfa) redirect(ROUTES.adminMfa);
+  if (staff.needsMfa) redirect(ROUTES.adminMfa);
   return staff.supabase;
 }
 
@@ -37,4 +37,18 @@ export async function readLoan(supabase: Supabase, id: string) {
   const { data, error } = await supabase.from("loans").select(loanColumns).eq("id", id).maybeSingle();
   if (error) throw new Error("Không thể tải hồ sơ.");
   return data;
+}
+
+export async function readBankAccounts(supabase: Supabase) {
+  const { data, error } = await supabase
+    .from("bank_accounts")
+    .select("id,label,bank_code,bank_name,account_no,account_name,is_default")
+    .order("is_default", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  if (error) {
+    return { accounts: [], unavailable: true };
+  }
+  return { accounts: data, unavailable: false };
 }
