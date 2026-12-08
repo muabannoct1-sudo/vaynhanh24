@@ -16,23 +16,32 @@ export function DeleteLoanButton({
 
   if (!confirming) {
     return (
-      <div className="stack">
-        <FormError error={state.error} />
-        <button type="button" className="button danger small" onClick={() => setConfirming(true)}>
+      <div className="delete-action-wrap">
+        <button
+          type="button"
+          className="button danger small"
+          onClick={() => setConfirming(true)}
+          title={`Xóa hồ sơ ${loan.contract_code}`}
+        >
           <Trash2 size={13} />
-          <span>Xóa hồ sơ</span>
+          <span>Xóa</span>
         </button>
+        <FormError error={state.error} />
       </div>
     );
   }
 
   return (
-    <form className="actions" action={action}>
+    <form className="delete-action-confirm" action={action}>
       <input type="hidden" name="id" value={loan.id} />
       <input type="hidden" name="version" value={loan.version} />
-      <button className="quick-btn confirm" disabled={pending}>
+      <button
+        className="quick-btn confirm"
+        disabled={pending}
+        title={`Xác nhận xóa hồ sơ ${loan.contract_code}`}
+      >
         <Trash2 size={12} />
-        <span>{pending ? "Đang xóa…" : `Xác nhận xóa ${loan.contract_code}`}</span>
+        <span>{pending ? "…" : "Xác nhận"}</span>
       </button>
       <button
         type="button"

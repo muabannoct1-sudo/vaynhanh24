@@ -41,17 +41,28 @@ function dbKey(secret: string) {
   return digest(secret, "supabase", "phone-lookup");
 }
 
+function resolveClientIp(requestHeaders: Headers) {
+  if (process.env.VERCEL === "1") {
+    return requestHeaders.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() || "local";
+  }
+  const forwarded =
+    requestHeaders.get("cf-connecting-ip") ??
+    requestHeaders.get("x-real-ip") ??
+    requestHeaders.get("x-forwarded-for");
+  return forwarded?.split(",")[0]?.trim() || "local";
+}
+
 export async function startCustomerLookup(phone: string, loanId: string | null): Promise<LookupResult> {
   const config = lookupConfig();
   if (!config) return { status: "unavailable" };
 
   const requestHeaders = await headers();
-  const address = process.env.VERCEL === "1" ? requestHeaders.get("x-vercel-forwarded-for") : null;
+  const address = resolveClientIp(requestHeaders);
   const { data, error } = await lookupClient(config).rpc("lookup_customer", {
     p_phone: phone,
     p_loan: loanId,
     p_key: dbKey(config.secret),
-    p_bucket: digest(config.secret, "bucket", address?.split(",")[0]?.trim() || "local"),
+    p_bucket: digest(config.secret, "bucket", address),
   });
   if (error || !data) return { status: "unavailable" };
   if (data === "unavailable" || data === "missing" || data === "limited") return { status: data };

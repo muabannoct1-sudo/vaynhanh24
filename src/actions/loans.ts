@@ -4,18 +4,26 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireStaff } from "@/lib/access";
 import type { LoanSummary } from "@/lib/database";
-import { isLoanId, maxQrBytes, normalizePhone, pageNumber, pageSize } from "@/lib/loans";
+import { isLoanId, maxQrBytes, normalizePhone, pageNumber, pageSize, settledStatus } from "@/lib/loans";
 import { normalizeQrImage, parseLoanForm } from "@/lib/loan-validation";
 import { ROUTES } from "@/lib/routes";
 
+export type LoanFilter = "all" | "due" | "urgent" | "settled";
 export type LoanActionResult = { error?: string };
 export type QuickDeleteResult = { deletedId?: string; error?: string };
 export type SearchLoansResult = {
   rows: LoanSummary[];
   page: number;
   search: string;
+  filter: LoanFilter;
   error?: string;
 };
+
+const VALID_FILTERS: ReadonlySet<string> = new Set<LoanFilter>(["all", "due", "urgent", "settled"]);
+
+function parseFilter(value: unknown): LoanFilter {
+  return typeof value === "string" && VALID_FILTERS.has(value) ? (value as LoanFilter) : "all";
+}
 
 const INVALID_IMAGE = "Chọn ảnh PNG, JPG hoặc WebP tĩnh, dung lượng tối đa 512 KB.";
 const CONFLICT = "Hồ sơ đã thay đổi hoặc đã bị xóa. Tải lại trang trước khi thử lại.";
@@ -121,10 +129,52 @@ export async function searchLoans(previous: SearchLoansResult, form: FormData): 
   const supabase = await requireStaff(true);
   const page = pageNumber(form.get("page"));
   const search = String(form.get("q") ?? "").trim().slice(0, 80);
-  const { data, error } = await supabase.rpc("search_loans", {
-    search_text: normalizePhone(search) ?? search,
-    start_at: (page - 1) * pageSize,
+  const filter = parseFilter(form.get("filter"));
+  const start = (page - 1) * pageSize;
+
+  if (filter === "all") {
+    const { data, error } = await supabase.rpc("search_loans", {
+      search_text: normalizePhone(search) ?? search,
+      start_at: start,
+    });
+    if (error) return { ...previous, error: "Không thể tìm hồ sơ. Vui lòng thử lại." };
+    return { rows: data, page, search, filter };
+  }
+
+  let query = supabase
+    .from("loans")
+    .select("id,contract_code,full_name,phone,status,pay_amount")
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false });
+
+  if (filter === "settled") {
+    query = query.eq("status", settledStatus);
+  } else if (filter === "urgent") {
+    query = query.in("status", ["Sắp đến hạn", "Chờ thanh toán kỳ này"]);
+  } else if (filter === "due") {
+    query = query.neq("status", settledStatus).gt("pay_amount", 0);
+  }
+
+  if (!search) {
+    const { data, error } = await query.range(start, start + pageSize);
+    if (error) return { ...previous, error: "Không thể lọc hồ sơ. Vui lòng thử lại." };
+    return { rows: data, page, search, filter };
+  }
+
+  const { data, error } = await query.limit(500);
+  if (error) return { ...previous, error: "Không thể lọc hồ sơ. Vui lòng thử lại." };
+
+  const normalized = normalizePhone(search) ?? search;
+  const lower = normalized.toLowerCase();
+  const matched = data.filter((loan) => {
+    const localPhone = `0${loan.phone.slice(2)}`;
+    return (
+      loan.full_name.toLowerCase().includes(lower) ||
+      loan.contract_code.toLowerCase().includes(lower) ||
+      loan.phone.includes(normalized) ||
+      localPhone.includes(normalized)
+    );
   });
-  if (error) return { ...previous, error: "Không thể tìm hồ sơ. Vui lòng thử lại." };
-  return { rows: data, page, search };
+
+  return { rows: matched.slice(start, start + pageSize + 1), page, search, filter };
 }

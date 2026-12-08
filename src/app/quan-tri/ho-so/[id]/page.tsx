@@ -46,12 +46,14 @@ export default async function AdminLoanPage({
       {query["da-luu"] === "1" && (
         <p className="message success" role="status">Đã lưu hồ sơ thành công!</p>
       )}
-      <div className="actions">
+      <div className="loan-action-bar">
         <Link className="button primary small" href={ROUTES.adminEditLoan(id)} prefetch={false}>
-          <Pencil size={13} /> Chỉnh sửa hồ sơ
+          <Pencil size={13} />
+          <span>Chỉnh sửa</span>
         </Link>
         <Link className="button secondary small" href={ROUTES.adminLoanPreview(id)} prefetch={false}>
-          <Eye size={13} /> Xem thử trang khách
+          <Eye size={13} />
+          <span>Xem thử</span>
         </Link>
         <DeleteLoanButton loan={{ id, version: loan.version, contract_code: loan.contract_code }} />
       </div>

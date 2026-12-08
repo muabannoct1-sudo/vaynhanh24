@@ -102,15 +102,17 @@ export async function disableMfa(): Promise<AuthActionState> {
   const current = await auth.listFactors();
   if (current.error) return UNAVAILABLE;
 
-  for (const factor of current.data.totp) {
+  const verifiedFactors = current.data.all.filter((factor) => factor.status === "verified");
+  for (const factor of verifiedFactors) {
     const removed = await auth.unenroll({ factorId: factor.id });
     if (removed.error) return { error: "Không thể tắt xác thực hai lớp. Vui lòng thử lại." };
   }
 
   await staff.supabase.auth.refreshSession();
   revalidatePath(ROUTES.admin);
+  revalidatePath(ROUTES.adminAccount);
   revalidatePath(ROUTES.adminMfa);
-  redirect(ROUTES.adminMfa);
+  redirect(ROUTES.adminAccount);
 }
 
 export async function updateStaffEmail(
@@ -163,8 +165,11 @@ export async function updateStaffPassword(
     return { error: "Không thể đổi mật khẩu. Vui lòng chọn mật khẩu mạnh hơn và thử lại." };
   }
 
+  // Revoke other active sessions after a password change.
+  await supabase.auth.signOut({ scope: "others" });
+
   revalidatePath(ROUTES.adminAccount);
-  return { success: "Đã cập nhật mật khẩu đăng nhập thành công!" };
+  return { success: "Đã cập nhật mật khẩu thành công và đăng xuất các thiết bị khác!" };
 }
 
 export async function signOut(form: FormData) {

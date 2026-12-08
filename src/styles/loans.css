@@ -155,6 +155,57 @@
   background: var(--blue-100);
 }
 
+/* Admin Loan Detail 3-Button Action Bar */
+.loan-action-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+  align-items: stretch;
+}
+
+.loan-action-bar .button {
+  width: 100%;
+  white-space: nowrap;
+  padding: 0.55rem 0.5rem;
+  font-size: 0.78rem;
+}
+
+.delete-action-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.delete-action-wrap .button {
+  flex: 1;
+}
+
+.delete-action-confirm {
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+}
+
+.delete-action-confirm .confirm {
+  flex: 1;
+  white-space: nowrap;
+}
+
+@media (min-width: 640px) {
+  .loan-action-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 0.55rem;
+  }
+
+  .loan-action-bar .button {
+    width: auto;
+    padding: 0.55rem 0.95rem;
+    font-size: 0.8125rem;
+  }
+}
+
 /* Loan Details & Balance */
 .loan-details-grid {
   display: grid;
@@ -364,7 +415,6 @@
 .bank-row.highlight {
   background: linear-gradient(135deg, #eff6ff 0%, #e0ebff 100%);
   border: 1px solid #bfdbfe;
-  border-left: 3.5px solid var(--blue-600);
 }
 
 .bank-row-label {
@@ -902,6 +952,28 @@
   .loan-details-grid:not(.single) {
     grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
     gap: 1.25rem;
+  }
+}
+
+@media (max-width: 520px) {
+  .loan-row {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .loan-row-main {
+    flex-basis: 100%;
+  }
+
+  .quick-actions {
+    width: 100%;
+    justify-content: flex-end;
+    padding-top: 0.35rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .bank-account-card {
+    flex-wrap: wrap;
   }
 }
 

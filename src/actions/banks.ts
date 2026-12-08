@@ -23,10 +23,7 @@ export async function createBankAccount(
     return { error: parsed.error.issues[0]?.message ?? "Thông tin ngân hàng chưa hợp lệ." };
   }
 
-  if (parsed.data.is_default) {
-    await supabase.from("bank_accounts").update({ is_default: false }).eq("is_default", true);
-  }
-
+  // Insert first so a failed insert never clears the existing default bank account.
   const { data, error } = await supabase
     .from("bank_accounts")
     .insert(parsed.data)
@@ -37,6 +34,15 @@ export async function createBankAccount(
     return { error: "Không thể lưu tài khoản ngân hàng. Hãy chắc chắn đã chạy migration mới nhất trên Supabase." };
   }
 
+  if (data.is_default) {
+    await supabase
+      .from("bank_accounts")
+      .update({ is_default: false })
+      .eq("is_default", true)
+      .neq("id", data.id);
+  }
+
+  revalidatePath(ROUTES.admin);
   revalidatePath(ROUTES.adminBanks);
   revalidatePath(ROUTES.adminNewLoan);
   return { success: `Đã lưu tài khoản ${data.bank_name} (${data.account_no}).`, account: data };
@@ -47,9 +53,7 @@ export async function setDefaultBankAccount(form: FormData): Promise<{ error?: s
   const id = form.get("id");
   if (!isLoanId(id)) return { error: "Tài khoản không hợp lệ." };
 
-  const reset = await supabase.from("bank_accounts").update({ is_default: false }).eq("is_default", true);
-  if (reset.error) return { error: "Không thể cập nhật tài khoản mặc định." };
-
+  // Promote target first so an invalid/deleted ID never leaves zero defaults.
   const { data, error } = await supabase
     .from("bank_accounts")
     .update({ is_default: true })
@@ -59,6 +63,13 @@ export async function setDefaultBankAccount(form: FormData): Promise<{ error?: s
 
   if (error || !data) return { error: "Không thể đặt làm mặc định. Vui lòng thử lại." };
 
+  await supabase
+    .from("bank_accounts")
+    .update({ is_default: false })
+    .eq("is_default", true)
+    .neq("id", data.id);
+
+  revalidatePath(ROUTES.admin);
   revalidatePath(ROUTES.adminBanks);
   revalidatePath(ROUTES.adminNewLoan);
   return {};
@@ -78,6 +89,7 @@ export async function deleteBankAccount(form: FormData): Promise<{ error?: strin
 
   if (error || !data) return { error: "Không thể xóa tài khoản. Vui lòng thử lại." };
 
+  revalidatePath(ROUTES.admin);
   revalidatePath(ROUTES.adminBanks);
   revalidatePath(ROUTES.adminNewLoan);
   return {};

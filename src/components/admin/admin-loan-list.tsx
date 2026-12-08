@@ -15,9 +15,10 @@ import {
   X,
 } from "lucide-react";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
-import { quickDeleteLoan, searchLoans } from "@/actions/loans";
+import { type LoanFilter, quickDeleteLoan, searchLoans } from "@/actions/loans";
 import { FormError } from "@/components/ui/form-error";
 import { Panel } from "@/components/ui/panel";
+import type { LoanStats } from "@/lib/access";
 import type { LoanSummary } from "@/lib/database";
 import {
   buildZaloShareText,
@@ -26,41 +27,32 @@ import {
   getLoanStatusTone,
   pageSize,
   payableAmount,
-  settledStatus,
 } from "@/lib/loans";
 import { ROUTES } from "@/lib/routes";
 
-type FilterKey = "all" | "due" | "urgent" | "settled";
-
-const FILTERS: { key: FilterKey; label: string }[] = [
+const FILTERS: { key: LoanFilter; label: string }[] = [
   { key: "all", label: "Tất cả" },
   { key: "due", label: "Cần thu" },
   { key: "urgent", label: "Sắp đến hạn" },
   { key: "settled", label: "Đã tất toán" },
 ];
 
-function matchesFilter(loan: LoanSummary, filter: FilterKey) {
-  if (filter === "all") return true;
-  if (filter === "settled") return loan.status === settledStatus;
-  if (filter === "urgent") {
-    return loan.status === "Sắp đến hạn" || loan.status === "Chờ thanh toán kỳ này";
-  }
-  return loan.status !== settledStatus && loan.pay_amount > 0;
-}
-
 export function AdminLoanList({
   initialLoans,
+  initialStats,
   savedBankCount,
 }: {
   initialLoans: LoanSummary[];
+  initialStats: LoanStats;
   savedBankCount: number;
 }) {
   const [state, action, pending] = useActionState(searchLoans, {
     rows: initialLoans,
     page: 1,
     search: "",
+    filter: "all" as LoanFilter,
   });
-  const [filter, setFilter] = useState<FilterKey>("all");
+  const [stats, setStats] = useState<LoanStats>(initialStats);
   const [deletedIds, setDeletedIds] = useState<Record<string, true>>({});
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -78,15 +70,7 @@ export function AdminLoanList({
 
   const liveRows = state.rows.filter((loan) => !deletedIds[loan.id]);
   const hasMore = liveRows.length > pageSize;
-  const pageSlice = liveRows.slice(0, pageSize);
-  const filteredRows = pageSlice.filter((loan) => matchesFilter(loan, filter));
-
-  // KPI metrics for current loaded set
-  const totalDueAmount = pageSlice.reduce((sum, loan) => sum + payableAmount(loan), 0);
-  const urgentCount = pageSlice.filter(
-    (loan) => loan.status === "Sắp đến hạn" || loan.status === "Chờ thanh toán kỳ này",
-  ).length;
-  const countLabel = hasMore ? `${pageSlice.length}+` : String(pageSlice.length);
+  const pageRows = liveRows.slice(0, pageSize);
 
   async function handleCopy(loan: LoanSummary, mode: "link" | "zalo") {
     const url = new URL(ROUTES.customerLoan(loan.id), window.location.origin).href;
@@ -127,20 +111,26 @@ export function AdminLoanList({
         setDeleteError(result.error);
         return;
       }
+      const isUrgent = loan.status === "Sắp đến hạn" || loan.status === "Chờ thanh toán kỳ này";
       setDeletedIds((prev) => ({ ...prev, [loan.id]: true }));
+      setStats((prev) => ({
+        totalCount: Math.max(0, prev.totalCount - 1),
+        totalDueAmount: Math.max(0, prev.totalDueAmount - payableAmount(loan)),
+        urgentCount: Math.max(0, prev.urgentCount - (isUrgent ? 1 : 0)),
+      }));
       setNotice(`Đã xóa hồ sơ ${loan.full_name} (${loan.contract_code}) và thu hồi liên kết.`);
     });
   }
 
   return (
     <div className="stack roomy">
-      {/* KPI Overview Cards */}
+      {/* KPI Overview Cards (Database-wide totals) */}
       <div className="kpi-grid">
         <div className="kpi-card">
           <div className="kpi-icon blue"><FileText size={16} /></div>
           <div>
             <p className="kpi-label">Hồ sơ đang có</p>
-            <p className="kpi-value">{countLabel}</p>
+            <p className="kpi-value">{stats.totalCount}</p>
           </div>
         </div>
 
@@ -148,7 +138,7 @@ export function AdminLoanList({
           <div className="kpi-icon emerald"><Banknote size={16} /></div>
           <div>
             <p className="kpi-label">Tổng cần thu</p>
-            <p className="kpi-value kpi-money">{formatVnd(totalDueAmount)}</p>
+            <p className="kpi-value kpi-money">{formatVnd(stats.totalDueAmount)}</p>
           </div>
         </div>
 
@@ -156,7 +146,7 @@ export function AdminLoanList({
           <div className="kpi-icon amber"><Clock size={16} /></div>
           <div>
             <p className="kpi-label">Sắp đến hạn</p>
-            <p className="kpi-value">{urgentCount}</p>
+            <p className="kpi-value">{stats.urgentCount}</p>
           </div>
         </div>
 
@@ -174,10 +164,11 @@ export function AdminLoanList({
         title="Danh sách hồ sơ khách hàng"
         icon={<FileText size={15} />}
         iconTone="blue"
-        badge={`${filteredRows.length} hiển thị`}
+        badge={`${pageRows.length}${hasMore ? "+" : ""} hiển thị`}
       >
         <div className="admin-toolbar">
           <form action={action} className="search-form grow">
+            <input type="hidden" name="filter" value={state.filter} />
             <label className="field">
               <span className="input-icon">
                 <Search size={14} />
@@ -202,39 +193,43 @@ export function AdminLoanList({
           </Link>
         </div>
 
-        <div className="filter-pills" role="tablist" aria-label="Lọc theo trạng thái">
+        <form action={action} className="filter-pills" role="tablist" aria-label="Lọc theo trạng thái">
+          <input type="hidden" name="q" value={state.search} />
           {FILTERS.map((item) => (
             <button
               key={item.key}
-              type="button"
+              type="submit"
+              name="filter"
+              value={item.key}
               role="tab"
-              aria-selected={filter === item.key}
-              className={filter === item.key ? "filter-pill active" : "filter-pill"}
-              onClick={() => setFilter(item.key)}
+              aria-selected={state.filter === item.key}
+              disabled={pending}
+              className={state.filter === item.key ? "filter-pill active" : "filter-pill"}
             >
               {item.label}
             </button>
           ))}
-        </div>
+        </form>
 
         <FormError error={state.error ?? deleteError} />
         {notice && <p className="message success" role="status">{notice}</p>}
 
-        {filteredRows.length === 0 ? (
+        {pageRows.length === 0 ? (
           <p className="empty">Không có hồ sơ nào phù hợp bộ lọc hiện tại.</p>
         ) : (
           <ul className="loan-list admin-grid-list">
-            {filteredRows.map((loan, index) => {
+            {pageRows.map((loan, index) => {
               const isConfirming = confirmId === loan.id;
               const isDeleting = deletingId === loan.id;
               const tone = getLoanStatusTone(loan.status);
+              const rowNumber = (state.page - 1) * pageSize + index + 1;
 
               return (
                 <li key={loan.id} className="loan-row">
                   <Link className="loan-row-main" href={ROUTES.adminLoan(loan.id)} prefetch={false}>
                     <div className="loan-description">
                       <div className="loan-description-top">
-                        <span className="loan-index">#{index + 1}</span>
+                        <span className="loan-index">#{rowNumber}</span>
                         <strong>{loan.full_name}</strong>
                         <span className={`status-pill ${tone}`}>{loan.status}</span>
                       </div>
@@ -313,6 +308,7 @@ export function AdminLoanList({
         {(state.page > 1 || hasMore) && (
           <form action={action} className="pagination" aria-label="Phân trang hồ sơ">
             <input type="hidden" name="q" value={state.search} />
+            <input type="hidden" name="filter" value={state.filter} />
             {state.page > 1 && (
               <button className="button secondary small" name="page" value={state.page - 1} disabled={pending}>
                 Trang trước
