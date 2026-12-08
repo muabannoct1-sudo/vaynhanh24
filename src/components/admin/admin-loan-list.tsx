@@ -4,18 +4,25 @@ import Link from "next/link";
 import {
   Banknote,
   Check,
+  CheckCircle2,
   Clock,
   FileText,
   Landmark,
   Link2,
   MessageSquare,
+  RotateCcw,
   Search,
   Trash2,
   UserPlus,
   X,
 } from "lucide-react";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
-import { type LoanFilter, quickDeleteLoan, searchLoans } from "@/actions/loans";
+import {
+  type LoanFilter,
+  quickDeleteLoan,
+  quickUpdateLoanStatus,
+  searchLoans,
+} from "@/actions/loans";
 import { FormError } from "@/components/ui/form-error";
 import { Panel } from "@/components/ui/panel";
 import type { LoanStats } from "@/lib/access";
@@ -27,6 +34,7 @@ import {
   getLoanStatusTone,
   pageSize,
   payableAmount,
+  statuses,
 } from "@/lib/loans";
 import { ROUTES } from "@/lib/routes";
 
@@ -36,6 +44,10 @@ const FILTERS: { key: LoanFilter; label: string }[] = [
   { key: "urgent", label: "Sắp đến hạn" },
   { key: "settled", label: "Đã tất toán" },
 ];
+
+function isUrgentStatus(status: string) {
+  return status === "Sắp đến hạn" || status === "Chờ thanh toán kỳ này";
+}
 
 export function AdminLoanList({
   initialLoans,
@@ -54,21 +66,32 @@ export function AdminLoanList({
   });
   const [stats, setStats] = useState<LoanStats>(initialStats);
   const [deletedIds, setDeletedIds] = useState<Record<string, true>>({});
+  const [statusOverrides, setStatusOverrides] = useState<Record<string, string>>({});
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [notice, setNotice] = useState("");
-  const [deleteError, setDeleteError] = useState("");
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [toast, setToast] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [, startTransition] = useTransition();
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, []);
 
-  const liveRows = state.rows.filter((loan) => !deletedIds[loan.id]);
+  function showToast(message: string) {
+    setToast(message);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(""), 2600);
+  }
+
+  const liveRows = state.rows
+    .filter((loan) => !deletedIds[loan.id])
+    .map((loan) => (statusOverrides[loan.id] ? { ...loan, status: statusOverrides[loan.id] } : loan));
   const hasMore = liveRows.length > pageSize;
   const pageRows = liveRows.slice(0, pageSize);
 
@@ -79,25 +102,54 @@ export function AdminLoanList({
     try {
       await navigator.clipboard.writeText(text);
       setCopiedKey(key);
-      setDeleteError("");
-      setNotice(
+      setActionError("");
+      showToast(
         mode === "zalo"
-          ? `Đã sao chép tin nhắn Zalo + link của ${loan.full_name}.`
-          : `Đã sao chép liên kết của ${loan.full_name}.`,
+          ? `Đã copy tin nhắn Zalo của ${loan.full_name}`
+          : `Đã copy link của ${loan.full_name}`,
       );
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => {
         setCopiedKey((current) => (current === key ? null : current));
       }, 2000);
     } catch {
-      setDeleteError("Không thể sao chép tự động.");
+      setActionError("Không thể sao chép tự động.");
     }
   }
 
+  function handleStatusChange(loan: LoanSummary, nextStatus: string) {
+    if (nextStatus === loan.status) return;
+    setActionError("");
+    setBusyId(loan.id);
+
+    const form = new FormData();
+    form.set("id", loan.id);
+    form.set("status", nextStatus);
+
+    const prevPayable = payableAmount(loan);
+    const nextPayable = payableAmount({ status: nextStatus, pay_amount: loan.pay_amount });
+    const urgentDelta = Number(isUrgentStatus(nextStatus)) - Number(isUrgentStatus(loan.status));
+
+    startTransition(async () => {
+      const result = await quickUpdateLoanStatus(form);
+      setBusyId(null);
+      if (result.error) {
+        setActionError(result.error);
+        return;
+      }
+      setStatusOverrides((prev) => ({ ...prev, [loan.id]: nextStatus }));
+      setStats((prev) => ({
+        ...prev,
+        totalDueAmount: Math.max(0, prev.totalDueAmount - prevPayable + nextPayable),
+        urgentCount: Math.max(0, prev.urgentCount + urgentDelta),
+      }));
+      showToast(`${loan.full_name} → ${nextStatus}`);
+    });
+  }
+
   function handleConfirmDelete(loan: LoanSummary) {
-    setDeleteError("");
-    setNotice("");
-    setDeletingId(loan.id);
+    setActionError("");
+    setBusyId(loan.id);
 
     const form = new FormData();
     form.set("id", loan.id);
@@ -105,20 +157,19 @@ export function AdminLoanList({
 
     startTransition(async () => {
       const result = await quickDeleteLoan(form);
-      setDeletingId(null);
+      setBusyId(null);
       setConfirmId(null);
       if (result.error) {
-        setDeleteError(result.error);
+        setActionError(result.error);
         return;
       }
-      const isUrgent = loan.status === "Sắp đến hạn" || loan.status === "Chờ thanh toán kỳ này";
       setDeletedIds((prev) => ({ ...prev, [loan.id]: true }));
       setStats((prev) => ({
         totalCount: Math.max(0, prev.totalCount - 1),
         totalDueAmount: Math.max(0, prev.totalDueAmount - payableAmount(loan)),
-        urgentCount: Math.max(0, prev.urgentCount - (isUrgent ? 1 : 0)),
+        urgentCount: Math.max(0, prev.urgentCount - (isUrgentStatus(loan.status) ? 1 : 0)),
       }));
-      setNotice(`Đã xóa hồ sơ ${loan.full_name} (${loan.contract_code}) và thu hồi liên kết.`);
+      showToast(`Đã xóa hồ sơ ${loan.full_name} & thu hồi link`);
     });
   }
 
@@ -154,7 +205,7 @@ export function AdminLoanList({
           <div className="kpi-icon indigo"><Landmark size={16} /></div>
           <div>
             <p className="kpi-label">TK Ngân hàng</p>
-            <p className="kpi-value">{savedBankCount} đã lưu</p>
+            <p className="kpi-value">{savedBankCount}</p>
           </div>
         </Link>
       </div>
@@ -167,7 +218,7 @@ export function AdminLoanList({
         badge={`${pageRows.length}${hasMore ? "+" : ""} hiển thị`}
       >
         <div className="admin-toolbar">
-          <form action={action} className="search-form grow">
+          <form action={action} className="search-form grow" key={state.search}>
             <input type="hidden" name="filter" value={state.filter} />
             <label className="field">
               <span className="input-icon">
@@ -186,6 +237,17 @@ export function AdminLoanList({
               {pending ? "Đang tìm…" : "Tìm"}
             </button>
           </form>
+
+          {state.search && (
+            <form action={action}>
+              <input type="hidden" name="q" value="" />
+              <input type="hidden" name="filter" value={state.filter} />
+              <button className="button neutral small" disabled={pending} title="Xóa từ khóa tìm kiếm">
+                <RotateCcw size={13} />
+                <span>Đặt lại</span>
+              </button>
+            </form>
+          )}
 
           <Link className="button success small" href={ROUTES.adminNewLoan} prefetch={false}>
             <UserPlus size={14} />
@@ -211,8 +273,7 @@ export function AdminLoanList({
           ))}
         </form>
 
-        <FormError error={state.error ?? deleteError} />
-        {notice && <p className="message success" role="status">{notice}</p>}
+        <FormError error={state.error ?? actionError} />
 
         {pageRows.length === 0 ? (
           <p className="empty">Không có hồ sơ nào phù hợp bộ lọc hiện tại.</p>
@@ -220,84 +281,98 @@ export function AdminLoanList({
           <ul className="loan-list admin-grid-list">
             {pageRows.map((loan, index) => {
               const isConfirming = confirmId === loan.id;
-              const isDeleting = deletingId === loan.id;
+              const isBusy = busyId === loan.id;
               const tone = getLoanStatusTone(loan.status);
               const rowNumber = (state.page - 1) * pageSize + index + 1;
 
               return (
                 <li key={loan.id} className="loan-row">
-                  <Link className="loan-row-main" href={ROUTES.adminLoan(loan.id)} prefetch={false}>
-                    <div className="loan-description">
-                      <div className="loan-description-top">
-                        <span className="loan-index">#{rowNumber}</span>
-                        <strong>{loan.full_name}</strong>
-                        <span className={`status-pill ${tone}`}>{loan.status}</span>
-                      </div>
-                      <p className="loan-meta">
-                        <span className="loan-meta-phone">{displayPhone(loan.phone)}</span>
-                        {" • "}
-                        <span className="loan-amount">{formatVnd(payableAmount(loan))}</span>
-                        {" • "}
-                        <span>{loan.contract_code}</span>
-                      </p>
-                    </div>
-                  </Link>
+                  <div className="loan-row-top">
+                    <Link className="loan-name-link" href={ROUTES.adminLoan(loan.id)} prefetch={false}>
+                      <span className="loan-index">#{rowNumber}</span>
+                      <strong>{loan.full_name}</strong>
+                    </Link>
 
-                  <div className="quick-actions">
-                    {isConfirming ? (
-                      <>
-                        <button
-                          type="button"
-                          className="quick-btn confirm"
-                          disabled={isDeleting}
-                          onClick={() => handleConfirmDelete(loan)}
-                          title="Xác nhận xóa hồ sơ và thu hồi liên kết"
-                        >
-                          <Trash2 size={12} />
-                          <span>{isDeleting ? "Đang xóa…" : "Xác nhận"}</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="quick-btn cancel"
-                          disabled={isDeleting}
-                          onClick={() => setConfirmId(null)}
-                          aria-label="Hủy xóa"
-                          title="Hủy"
-                        >
-                          <X size={13} />
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          className="quick-btn zalo"
-                          onClick={() => handleCopy(loan, "zalo")}
-                          title={`Sao chép tin nhắn Zalo gửi ${loan.full_name}`}
-                        >
-                          {copiedKey === `${loan.id}:zalo` ? <Check size={12} /> : <MessageSquare size={12} />}
-                          <span>{copiedKey === `${loan.id}:zalo` ? "Đã copy" : "Zalo"}</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="quick-btn link"
-                          onClick={() => handleCopy(loan, "link")}
-                          title={`Sao chép link gửi ${loan.full_name}`}
-                        >
-                          {copiedKey === `${loan.id}:link` ? <Check size={12} /> : <Link2 size={12} />}
-                          <span>{copiedKey === `${loan.id}:link` ? "OK" : "Link"}</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="quick-btn danger"
-                          onClick={() => setConfirmId(loan.id)}
-                          aria-label={`Xóa hồ sơ ${loan.full_name}`}
-                          title="Khách đã thanh toán — Xóa & thu hồi link"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </>
-                    )}
+                    <select
+                      className={`status-select ${tone}`}
+                      value={loan.status}
+                      disabled={isBusy}
+                      aria-label={`Đổi trạng thái hồ sơ ${loan.full_name}`}
+                      onChange={(event) => handleStatusChange(loan, event.target.value)}
+                    >
+                      {statuses.map((statusOption) => (
+                        <option key={statusOption} value={statusOption}>
+                          {statusOption}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="loan-row-bottom">
+                    <Link className="loan-meta-link" href={ROUTES.adminLoan(loan.id)} prefetch={false}>
+                      <span className="loan-meta-phone">{displayPhone(loan.phone)}</span>
+                      {" • "}
+                      <span className="loan-amount">{formatVnd(payableAmount(loan))}</span>
+                      {" • "}
+                      <span>{loan.contract_code}</span>
+                    </Link>
+
+                    <div className="quick-actions">
+                      {isConfirming ? (
+                        <>
+                          <button
+                            type="button"
+                            className="quick-btn confirm"
+                            disabled={isBusy}
+                            onClick={() => handleConfirmDelete(loan)}
+                            title="Xác nhận xóa hồ sơ và thu hồi liên kết"
+                          >
+                            <Trash2 size={12} />
+                            <span>{isBusy ? "Đang xóa…" : "Xác nhận"}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="quick-btn cancel"
+                            disabled={isBusy}
+                            onClick={() => setConfirmId(null)}
+                            aria-label="Hủy xóa"
+                            title="Hủy"
+                          >
+                            <X size={13} />
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className="quick-btn zalo"
+                            onClick={() => handleCopy(loan, "zalo")}
+                            title={`Sao chép tin nhắn Zalo gửi ${loan.full_name}`}
+                          >
+                            {copiedKey === `${loan.id}:zalo` ? <Check size={12} /> : <MessageSquare size={12} />}
+                            <span>{copiedKey === `${loan.id}:zalo` ? "Đã copy" : "Zalo"}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="quick-btn link"
+                            onClick={() => handleCopy(loan, "link")}
+                            title={`Sao chép link gửi ${loan.full_name}`}
+                          >
+                            {copiedKey === `${loan.id}:link` ? <Check size={12} /> : <Link2 size={12} />}
+                            <span>{copiedKey === `${loan.id}:link` ? "OK" : "Link"}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="quick-btn danger"
+                            onClick={() => setConfirmId(loan.id)}
+                            aria-label={`Xóa hồ sơ ${loan.full_name}`}
+                            title="Khách đã thanh toán — Xóa & thu hồi link"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </li>
               );
@@ -323,6 +398,13 @@ export function AdminLoanList({
           </form>
         )}
       </Panel>
+
+      {toast && (
+        <div className="toast-pill" role="status" aria-live="polite">
+          <CheckCircle2 size={15} />
+          <span>{toast}</span>
+        </div>
+      )}
     </div>
   );
 }

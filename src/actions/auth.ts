@@ -153,8 +153,8 @@ export async function updateStaffPassword(
   const newPassword = String(form.get("new_password") ?? "");
   const confirmPassword = String(form.get("confirm_password") ?? "");
 
-  if (newPassword.length < 8 || newPassword.length > 256) {
-    return { error: "Mật khẩu mới phải có từ 8 đến 256 ký tự." };
+  if (newPassword.trim().length < 8 || newPassword.length > 256) {
+    return { error: "Mật khẩu mới phải có từ 8 đến 256 ký tự (không chỉ gồm khoảng trắng)." };
   }
   if (newPassword !== confirmPassword) {
     return { error: "Mật khẩu xác nhận không khớp." };

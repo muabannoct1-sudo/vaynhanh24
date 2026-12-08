@@ -58,7 +58,7 @@ export default async function AdminLoanPage({
         <DeleteLoanButton loan={{ id, version: loan.version, contract_code: loan.contract_code }} />
       </div>
       <ShareLoanCard id={loan.id} />
-      <LoanDetails loan={loan} showAccountName />
+      <LoanDetails loan={loan} />
     </PageShell>
   );
 }

@@ -7,6 +7,8 @@ import { vietQrPayload } from "@/lib/vietqr";
 const responseHeaders = {
   "Cache-Control": "private, no-store",
   "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+  "Cross-Origin-Resource-Policy": "same-origin",
 };
 
 const qrColumns = "status,pay_amount,bank_code,account_no,transfer_note,qr_mode,qr_image";

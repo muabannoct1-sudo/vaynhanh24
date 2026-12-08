@@ -3,7 +3,7 @@ import { LoanDetails } from "@/components/customer/loan-details";
 import { PageShell } from "@/components/ui/page-shell";
 import { requireCustomer } from "@/lib/access";
 import { customerLoans } from "@/lib/customer-lookup";
-import { isLoanId, loanColumns } from "@/lib/loans";
+import { customerLoanColumns, isLoanId } from "@/lib/loans";
 import { ROUTES } from "@/lib/routes";
 
 export const metadata = { title: "Chi tiết khoản vay" };
@@ -16,7 +16,7 @@ export default async function CustomerLoanPage({
   const { id } = await params;
   if (!isLoanId(id)) notFound();
   const session = await requireCustomer(id);
-  const { data: loan, error } = await customerLoans(session, id).select(loanColumns).maybeSingle();
+  const { data: loan, error } = await customerLoans(session, id).select(customerLoanColumns).maybeSingle();
   if (error) throw new Error("Không thể tải hồ sơ.");
 
   if (!loan) {

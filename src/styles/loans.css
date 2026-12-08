@@ -601,10 +601,9 @@
 
 .loan-row {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.68rem 0.8rem;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.78rem 0.88rem;
   border: 1px solid var(--border);
   border-radius: 0.625rem;
   background: #f8fafc;
@@ -617,11 +616,152 @@
   box-shadow: 0 6px 14px -6px rgba(30, 64, 175, 0.12);
 }
 
-.loan-row-main {
-  flex: 1;
-  min-width: 0;
+.loan-row-top {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.loan-name-link {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.loan-name-link strong {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--ink-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loan-name-link:hover strong {
+  color: var(--blue-700);
+}
+
+.status-select {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0.22rem 0.5rem;
+  border-radius: 0.45rem;
+  border: 1px solid transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+  max-width: 10.5rem;
+  transition: border-color 0.15s ease, filter 0.15s ease;
+}
+
+.status-select:hover {
+  filter: brightness(0.97);
+}
+
+.status-select.active {
+  background: var(--emerald-50);
+  color: var(--emerald-700);
+  border-color: var(--emerald-200);
+}
+
+.status-select.warn {
+  background: var(--amber-50);
+  color: #b45309;
+  border-color: var(--amber-200);
+}
+
+.status-select.neutral {
+  background: #f1f5f9;
+  color: var(--muted);
+  border-color: #e2e8f0;
+}
+
+.loan-row-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid #edf2f7;
+}
+
+.loan-meta-link {
+  font-size: 12px;
+  color: var(--muted);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Floating Toast Notification */
+.toast-pill {
+  position: fixed;
+  bottom: 1.25rem;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.94);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.6rem 1rem;
+  border-radius: 9999px;
+  box-shadow: 0 14px 28px -8px rgba(15, 23, 42, 0.4);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  z-index: 60;
+  max-width: calc(100vw - 2rem);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: slideUp 0.2s ease-out both;
+}
+
+.toast-pill svg {
+  color: #34d399;
+}
+
+/* Field Helper Row (for LoanEditorForm) */
+.field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.field-action {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--blue-700);
+}
+
+.field-action:hover {
+  text-decoration: underline;
+}
+
+.amount-preview {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--blue-700);
+  font-variant-numeric: tabular-nums;
+}
+
+.note-counter {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.note-counter.over {
+  color: var(--rose-600);
 }
 
 .quick-actions {
@@ -956,20 +1096,12 @@
 }
 
 @media (max-width: 520px) {
-  .loan-row {
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-
-  .loan-row-main {
-    flex-basis: 100%;
+  .loan-row-bottom {
+    gap: 0.45rem;
   }
 
   .quick-actions {
-    width: 100%;
-    justify-content: flex-end;
-    padding-top: 0.35rem;
-    border-top: 1px solid var(--border);
+    margin-left: auto;
   }
 
   .bank-account-card {

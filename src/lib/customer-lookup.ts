@@ -111,5 +111,9 @@ export function customerLoans(session: NonNullable<Awaited<ReturnType<typeof get
 }
 
 export async function clearCustomerLookup() {
-  (await cookies()).delete(cookieName);
+  (await cookies()).set(cookieName, "", {
+    ...sessionCookies,
+    maxAge: 0,
+    path: "/",
+  });
 }

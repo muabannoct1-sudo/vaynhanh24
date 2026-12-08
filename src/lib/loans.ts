@@ -65,6 +65,9 @@ export function buildZaloShareText(url: string) {
 export const loanColumns =
   "id,version,full_name,phone,contract_code,status,total_loan,pay_amount,due_date,loan_term,bank_code,bank_name,account_no,account_name,transfer_note,qr_mode";
 
+export const customerLoanColumns =
+  "id,version,full_name,phone,contract_code,status,total_loan,pay_amount,due_date,loan_term,bank_code,bank_name,account_no,transfer_note,qr_mode";
+
 const currency = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" });
 export const formatVnd = (amount: number) => currency.format(amount);
 
@@ -76,6 +79,16 @@ export function normalizePhone(value: unknown) {
 
 export function displayPhone(phone: string) {
   return phone.replace(/^84/, "0");
+}
+
+export function normalizeSearchText(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "d")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export function isLoanId(id: unknown): id is string {

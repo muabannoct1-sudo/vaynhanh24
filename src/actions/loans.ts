@@ -4,13 +4,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireStaff } from "@/lib/access";
 import type { LoanSummary } from "@/lib/database";
-import { isLoanId, maxQrBytes, normalizePhone, pageNumber, pageSize, settledStatus } from "@/lib/loans";
+import { isLoanId, maxQrBytes, normalizePhone, normalizeSearchText, pageNumber, pageSize, settledStatus, statuses } from "@/lib/loans";
 import { normalizeQrImage, parseLoanForm } from "@/lib/loan-validation";
 import { ROUTES } from "@/lib/routes";
 
 export type LoanFilter = "all" | "due" | "urgent" | "settled";
 export type LoanActionResult = { error?: string };
 export type QuickDeleteResult = { deletedId?: string; error?: string };
+export type QuickStatusResult = { id?: string; status?: string; error?: string };
 export type SearchLoansResult = {
   rows: LoanSummary[];
   page: number;
@@ -125,6 +126,32 @@ export async function quickDeleteLoan(form: FormData): Promise<QuickDeleteResult
   return { deletedId: data.id };
 }
 
+export async function quickUpdateLoanStatus(form: FormData): Promise<QuickStatusResult> {
+  const supabase = await requireStaff(true);
+  const id = form.get("id");
+  const status = typeof form.get("status") === "string" ? String(form.get("status")) : "";
+
+  if (!isLoanId(id) || !(statuses as readonly string[]).includes(status)) {
+    return { error: "Trạng thái hoặc hồ sơ không hợp lệ." };
+  }
+
+  const { data, error } = await supabase
+    .from("loans")
+    .update({ status })
+    .eq("id", id)
+    .select("id,status")
+    .maybeSingle();
+
+  if (error || !data) {
+    return { error: "Không thể cập nhật trạng thái. Vui lòng thử lại." };
+  }
+
+  revalidatePath(ROUTES.admin);
+  revalidatePath(ROUTES.adminLoan(id));
+  revalidatePath(ROUTES.customerLoan(id));
+  return { id: data.id, status: data.status };
+}
+
 export async function searchLoans(previous: SearchLoansResult, form: FormData): Promise<SearchLoansResult> {
   const supabase = await requireStaff(true);
   const page = pageNumber(form.get("page"));
@@ -164,15 +191,17 @@ export async function searchLoans(previous: SearchLoansResult, form: FormData): 
   const { data, error } = await query.limit(500);
   if (error) return { ...previous, error: "Không thể lọc hồ sơ. Vui lòng thử lại." };
 
-  const normalized = normalizePhone(search) ?? search;
-  const lower = normalized.toLowerCase();
+  const normSearch = normalizeSearchText(search);
+  const isPhoneQuery = /^[+\d ().-]+$/.test(search);
+  const digits = isPhoneQuery ? search.replace(/\D/g, "") : "";
+  const normalizedPhone = isPhoneQuery ? normalizePhone(search) : null;
   const matched = data.filter((loan) => {
     const localPhone = `0${loan.phone.slice(2)}`;
     return (
-      loan.full_name.toLowerCase().includes(lower) ||
-      loan.contract_code.toLowerCase().includes(lower) ||
-      loan.phone.includes(normalized) ||
-      localPhone.includes(normalized)
+      normalizeSearchText(loan.full_name).includes(normSearch) ||
+      normalizeSearchText(loan.contract_code).includes(normSearch) ||
+      (normalizedPhone !== null && loan.phone.includes(normalizedPhone)) ||
+      (digits !== "" && (loan.phone.includes(digits) || localPhone.includes(digits)))
     );
   });
 

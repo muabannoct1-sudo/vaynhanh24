@@ -11,6 +11,7 @@ import {
   banks,
   DEFAULT_LOAN_TERM,
   displayPhone,
+  formatVnd,
   getBank,
   maxAmount,
   maxQrBytes,
@@ -35,6 +36,17 @@ const defaultValues: LoanInput = {
   transfer_note: "",
   qr_mode: "auto",
 };
+
+function generateContractCode() {
+  const digits = Math.floor(1000 + Math.random() * 9000);
+  return `#VN24-${digits}`;
+}
+
+function previewVnd(raw: string) {
+  if (!raw || !/^\d+$/.test(raw)) return "";
+  const num = Number(raw);
+  return Number.isSafeInteger(num) ? formatVnd(num) : "";
+}
 
 export function LoanEditorForm({
   loan,
@@ -76,6 +88,12 @@ export function LoanEditorForm({
     }));
   }
 
+  function fillNoteFromPhone() {
+    const cleanPhone = values.phone.replace(/\D/g, "").slice(0, 12);
+    const nextNote = cleanPhone ? `TT VN24 ${cleanPhone}` : "TT VN24";
+    setValues((prev) => ({ ...prev, transfer_note: nextNote.slice(0, maxQrNote) }));
+  }
+
   const [state, action, pending] = useActionState(
     async (previous: Awaited<ReturnType<typeof saveLoan>>, form: FormData) => {
       if (file && file.size > maxQrBytes && values.qr_mode === "custom") {
@@ -88,8 +106,17 @@ export function LoanEditorForm({
   );
 
   const cancelUrl = loan ? ROUTES.adminLoan(loan.id) : ROUTES.admin;
+  const totalPreview = previewVnd(values.total_loan);
+  const payPreview = previewVnd(values.pay_amount);
+  const noteTooLong = values.qr_mode === "auto" && values.transfer_note.length > maxQrNote;
 
-  function textField(name: keyof LoanInput, label: string, maxLength: number, required = false) {
+  function textField(
+    name: keyof LoanInput,
+    label: string,
+    maxLength: number,
+    required = false,
+    placeholder?: string,
+  ) {
     return (
       <label className="field">
         {label}
@@ -98,6 +125,7 @@ export function LoanEditorForm({
           value={values[name]}
           maxLength={maxLength}
           required={required}
+          placeholder={placeholder}
           onChange={(event) => setValues({ ...values, [name]: event.target.value })}
         />
       </label>
@@ -114,21 +142,42 @@ export function LoanEditorForm({
       )}
 
       <Panel title="Thông tin khách hàng" icon={<UserRound size={15} />} iconTone="blue">
-        {textField("full_name", "Họ và tên", 100, true)}
+        {textField("full_name", "Họ và tên *", 100, true, "Ví dụ: Nguyễn Văn An")}
         <div className="form-grid">
           <label className="field">
-            Số điện thoại
+            Số điện thoại *
             <input
               name="phone"
               type="tel"
+              inputMode="numeric"
               autoComplete="off"
               required
               maxLength={24}
+              placeholder="0912345678"
               value={values.phone}
               onChange={(event) => setValues({ ...values, phone: event.target.value })}
             />
           </label>
-          {textField("contract_code", "Mã hợp đồng", 60, true)}
+          <label className="field">
+            <span className="field-head">
+              <span>Mã hợp đồng *</span>
+              <button
+                type="button"
+                className="field-action"
+                onClick={() => setValues((prev) => ({ ...prev, contract_code: generateContractCode() }))}
+              >
+                Tạo mã nhanh
+              </button>
+            </span>
+            <input
+              name="contract_code"
+              value={values.contract_code}
+              maxLength={60}
+              required
+              placeholder="#VN24-8892"
+              onChange={(event) => setValues({ ...values, contract_code: event.target.value })}
+            />
+          </label>
         </div>
         <label className="field">
           Trạng thái khoản vay
@@ -146,27 +195,56 @@ export function LoanEditorForm({
 
       <Panel title="Thông tin khoản vay" icon={<Banknote size={15} />} iconTone="amber">
         <div className="form-grid">
-          {([
-            ["total_loan", "Tổng khoản vay (VNĐ)"],
-            ["pay_amount", "Số tiền cần thanh toán (VNĐ)"],
-          ] as const).map(([name, label]) => (
-            <label className="field" key={name}>
-              {label}
-              <input
-                name={name}
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={maxAmount}
-                step={1}
-                required
-                value={values[name]}
-                onChange={(event) => setValues({ ...values, [name]: event.target.value })}
-              />
-            </label>
-          ))}
-          {textField("due_date", "Ngày đến hạn", 60)}
-          {textField("loan_term", "Kỳ hạn / Ghi chú", 100)}
+          <label className="field">
+            <span className="field-head">
+              <span>Tổng khoản vay (VNĐ) *</span>
+              {totalPreview && <span className="amount-preview">{totalPreview}</span>}
+            </span>
+            <input
+              name="total_loan"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={maxAmount}
+              step={1}
+              required
+              placeholder="10000000"
+              value={values.total_loan}
+              onChange={(event) => setValues({ ...values, total_loan: event.target.value })}
+            />
+          </label>
+
+          <label className="field">
+            <span className="field-head">
+              <span>Số tiền cần thanh toán *</span>
+              {payPreview ? (
+                <span className="amount-preview">{payPreview}</span>
+              ) : values.total_loan ? (
+                <button
+                  type="button"
+                  className="field-action"
+                  onClick={() => setValues((prev) => ({ ...prev, pay_amount: prev.total_loan }))}
+                >
+                  Bằng tổng vay
+                </button>
+              ) : null}
+            </span>
+            <input
+              name="pay_amount"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={maxAmount}
+              step={1}
+              required
+              placeholder="2500000"
+              value={values.pay_amount}
+              onChange={(event) => setValues({ ...values, pay_amount: event.target.value })}
+            />
+          </label>
+
+          {textField("due_date", "Ngày đến hạn", 60, false, "Ví dụ: 25/12/2026")}
+          {textField("loan_term", "Kỳ hạn / Ghi chú", 100, false, "Thanh toán 1 kỳ")}
         </div>
       </Panel>
 
@@ -231,8 +309,8 @@ export function LoanEditorForm({
 
         {customBank ? (
           <div className="form-grid">
-            {textField("bank_code", "Mã ngân hàng / BIN", 12, true)}
-            {textField("bank_name", "Tên ngân hàng", 80, true)}
+            {textField("bank_code", "Mã ngân hàng / BIN *", 12, true, "970422")}
+            {textField("bank_name", "Tên ngân hàng *", 80, true, "Tên ngân hàng")}
           </div>
         ) : (
           <>
@@ -242,11 +320,32 @@ export function LoanEditorForm({
         )}
 
         <div className="form-grid">
-          {textField("account_no", "Số tài khoản nhận", 32, true)}
-          {textField("account_name", "Tên chủ tài khoản", 100, true)}
+          {textField("account_no", "Số tài khoản nhận *", 32, true, "0988776655")}
+          {textField("account_name", "Tên chủ tài khoản *", 100, true, "NGUYEN VAN A")}
         </div>
 
-        {textField("transfer_note", "Nội dung chuyển khoản", values.qr_mode === "auto" ? maxQrNote : 150)}
+        <label className="field">
+          <span className="field-head">
+            <span>Nội dung chuyển khoản</span>
+            <span className="actions">
+              <button type="button" className="field-action" onClick={fillNoteFromPhone}>
+                Điền theo SĐT
+              </button>
+              {values.qr_mode === "auto" && (
+                <span className={noteTooLong ? "note-counter over" : "note-counter"}>
+                  {values.transfer_note.length}/{maxQrNote}
+                </span>
+              )}
+            </span>
+          </span>
+          <input
+            name="transfer_note"
+            value={values.transfer_note}
+            maxLength={values.qr_mode === "auto" ? maxQrNote : 150}
+            placeholder="TT VN24 0912345678"
+            onChange={(event) => setValues({ ...values, transfer_note: event.target.value })}
+          />
+        </label>
         {values.qr_mode === "auto" && (
           <p className="hint">
             VietQR hỗ trợ tối đa {maxQrNote} ký tự không dấu. Với ngân hàng khác, nhập mã BIN gồm 6 chữ số.

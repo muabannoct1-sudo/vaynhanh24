@@ -5,13 +5,9 @@ import type { Loan } from "@/lib/database";
 import { displayPhone, formatVnd, getLoanStatusTone, payableAmount, paymentDue } from "@/lib/loans";
 import { ROUTES } from "@/lib/routes";
 
-export function LoanDetails({
-  loan,
-  showAccountName = false,
-}: {
-  loan: Loan;
-  showAccountName?: boolean;
-}) {
+type LoanDetailData = Omit<Loan, "account_name"> & { account_name?: string };
+
+export function LoanDetails({ loan }: { loan: LoanDetailData }) {
   const qrImageUrl = ROUTES.loanQr(loan.id, loan.version);
   const qrDownloadUrl = ROUTES.loanQrDownload(loan.id, loan.version);
   const statusClass = `status-${getLoanStatusTone(loan.status)}`;
@@ -103,15 +99,6 @@ export function LoanDetails({
               </div>
               {loan.account_no && <CopyButton value={loan.account_no} label="Sao chép" variant="outline" />}
             </div>
-
-            {showAccountName && (
-              <div className="bank-row">
-                <div>
-                  <p className="bank-row-label">Chủ tài khoản</p>
-                  <p className="bank-row-value uppercase">{loan.account_name || "—"}</p>
-                </div>
-              </div>
-            )}
 
             <div className="bank-row highlight">
               <div>
