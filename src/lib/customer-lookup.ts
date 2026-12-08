@@ -76,7 +76,14 @@ export const getCustomerLookup = cache(async () => {
   const expected = digest(config.secret, "session", payload);
   if (!timingSafeEqual(Buffer.from(signature, "hex"), Buffer.from(expected, "hex"))) return null;
 
-  const parsed = lookupSession.safeParse(JSON.parse(Buffer.from(payload, "base64url").toString("utf8")));
+  let decoded: unknown;
+  try {
+    decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+  } catch {
+    return null;
+  }
+
+  const parsed = lookupSession.safeParse(decoded);
   if (!parsed.success || parsed.data.expires <= Math.floor(Date.now() / 1000)) return null;
   return parsed.data;
 });

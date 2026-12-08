@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getCustomerLookup } from "./customer-lookup";
 import { isLoanId, loanColumns } from "./loans";
+import { ROUTES } from "./routes";
 import { supabaseConfig } from "./supabase/config";
 import { getStaff, type getSupabase } from "./supabase/server";
 
@@ -18,15 +19,15 @@ export async function authFormProps() {
 
 export async function requireStaff(canWrite = false) {
   const staff = await getStaff(canWrite);
-  if (!staff) redirect("/quan-tri/dang-nhap");
-  if (!staff.hasMfa) redirect("/quan-tri/xac-thuc");
+  if (!staff) redirect(ROUTES.adminLogin);
+  if (!staff.hasMfa) redirect(ROUTES.adminMfa);
   return staff.supabase;
 }
 
 export async function requireCustomer(loanId?: string) {
   const session = await getCustomerLookup();
   if (!session || (loanId && session.loanId && loanId !== session.loanId)) {
-    redirect(loanId ? `/?ho-so=${loanId}` : "/");
+    redirect(loanId ? ROUTES.homeWithLoan(loanId) : ROUTES.home);
   }
   return session;
 }

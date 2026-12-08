@@ -1,11 +1,18 @@
 import Link from "next/link";
 import { CheckCircle2, Clock, Info, QrCode, ShieldCheck, Zap } from "lucide-react";
-import { Brand, Panel, SignOut } from "@/components/layout";
-import { PhoneForm } from "@/components/phone-form";
+import { PhoneLookupForm } from "@/components/customer/phone-lookup-form";
+import { Brand } from "@/components/ui/brand";
+import { Panel } from "@/components/ui/panel";
+import { SignOutButton } from "@/components/ui/sign-out-button";
 import { getCustomerLookup, lookupConfig } from "@/lib/customer-lookup";
 import { isLoanId } from "@/lib/loans";
+import { ROUTES } from "@/lib/routes";
 
-export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const [session, params] = await Promise.all([getCustomerLookup(), searchParams]);
   const loanId = isLoanId(params["ho-so"]) ? params["ho-so"] : undefined;
 
@@ -15,7 +22,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <div className="hero-inner">
           <div className="topbar">
             <Brand />
-            <Link href="/quan-tri" className="header-pill" prefetch={false} title="VN24">
+            <Link href={ROUTES.admin} className="header-pill" prefetch={false} title="VN24">
               <Zap size={11} fill="currentColor" />
               <span>VN24</span>
             </Link>
@@ -67,11 +74,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
               <span>Hệ thống đã tìm thấy hồ sơ hợp đồng của bạn. Vui lòng nhập đúng <strong>Số điện thoại</strong> đã đăng ký để mở thông tin thanh toán.</span>
             </p>
           )}
-          <PhoneForm enabled={Boolean(lookupConfig())} loanId={loanId} />
+          <PhoneLookupForm enabled={Boolean(lookupConfig())} loanId={loanId} />
           {session && !loanId && (
             <div className="actions">
-              <Link href="/ho-so" className="button secondary small" prefetch={false}>Xem hồ sơ của tôi</Link>
-              <SignOut />
+              <Link href={ROUTES.customerLoans} className="button secondary small" prefetch={false}>
+                Xem hồ sơ của tôi
+              </Link>
+              <SignOutButton />
             </div>
           )}
         </Panel>

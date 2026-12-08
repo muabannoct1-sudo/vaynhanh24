@@ -2,10 +2,10 @@
 
 import { ArrowRight, Phone } from "lucide-react";
 import { useActionState } from "react";
-import { lookupLoan } from "@/app/customer-actions";
-import { FormError } from "./form-error";
+import { lookupLoan } from "@/actions/customer";
+import { FormError } from "@/components/ui/form-error";
 
-export function PhoneForm({ enabled, loanId }: { enabled: boolean; loanId?: string }) {
+export function PhoneLookupForm({ enabled, loanId }: { enabled: boolean; loanId?: string }) {
   const [state, action, pending] = useActionState(lookupLoan, {});
 
   return (

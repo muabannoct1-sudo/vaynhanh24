@@ -1,13 +1,18 @@
 import { notFound } from "next/navigation";
-import { PageShell } from "@/components/layout";
-import { LoanDetails } from "@/components/loan-details";
+import { LoanDetails } from "@/components/customer/loan-details";
+import { PageShell } from "@/components/ui/page-shell";
 import { requireCustomer } from "@/lib/access";
 import { customerLoans } from "@/lib/customer-lookup";
 import { isLoanId, loanColumns } from "@/lib/loans";
+import { ROUTES } from "@/lib/routes";
 
 export const metadata = { title: "Chi tiết khoản vay" };
 
-export default async function CustomerLoan({ params }: { params: Promise<{ id: string }> }) {
+export default async function CustomerLoanPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const { id } = await params;
   if (!isLoanId(id)) notFound();
   const session = await requireCustomer(id);
@@ -20,7 +25,7 @@ export default async function CustomerLoan({ params }: { params: Promise<{ id: s
       eyebrow="Xin chào khách hàng,"
       title={loan.full_name}
       badge={loan.status}
-      back="/ho-so"
+      back={ROUTES.customerLoans}
       logout
     >
       <LoanDetails loan={loan} />

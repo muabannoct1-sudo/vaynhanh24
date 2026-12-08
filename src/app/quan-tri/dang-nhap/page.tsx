@@ -1,18 +1,22 @@
 import { redirect } from "next/navigation";
-import { StaffLoginForm } from "@/components/auth-forms";
-import { PageShell, Panel } from "@/components/layout";
+import { StaffLoginForm } from "@/components/auth/staff-login-form";
+import { PageShell } from "@/components/ui/page-shell";
+import { Panel } from "@/components/ui/panel";
 import { authFormProps } from "@/lib/access";
+import { ROUTES } from "@/lib/routes";
 import { getStaff } from "@/lib/supabase/server";
 
 export const metadata = { title: "Đăng nhập quản trị" };
 
-export default async function StaffLogin() {
+export default async function StaffLoginPage() {
   const [staff, props] = await Promise.all([getStaff(), authFormProps()]);
-  if (staff) redirect(staff.hasMfa ? "/quan-tri" : "/quan-tri/xac-thuc");
+  if (staff) redirect(staff.hasMfa ? ROUTES.admin : ROUTES.adminMfa);
 
   return (
-    <PageShell title="Đăng nhập quản trị" back="/">
-      <Panel title="Tài khoản quản trị VN24"><StaffLoginForm {...props} /></Panel>
+    <PageShell eyebrow="Hệ thống quản trị VN24," title="Đăng nhập quản trị" back={ROUTES.home}>
+      <Panel title="Tài khoản quản trị VN24">
+        <StaffLoginForm {...props} />
+      </Panel>
     </PageShell>
   );
 }

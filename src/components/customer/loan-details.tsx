@@ -1,12 +1,14 @@
-import { Banknote, Download, QrCode, Send, UserRound } from "lucide-react";
+import { Banknote, Download, QrCode, UserRound } from "lucide-react";
+import { CopyButton } from "@/components/ui/copy-button";
+import { Panel } from "@/components/ui/panel";
 import type { Loan } from "@/lib/database";
-import { displayPhone, formatVnd, paymentDue, settledStatus } from "@/lib/loans";
-import { CopyButton } from "./clipboard";
-import { Panel } from "./layout";
+import { displayPhone, formatVnd, getLoanStatusTone, payableAmount, paymentDue } from "@/lib/loans";
+import { ROUTES } from "@/lib/routes";
 
 export function LoanDetails({ loan }: { loan: Loan }) {
-  const image = `/api/ho-so/${loan.id}/qr?v=${loan.version}`;
-  const dueAmount = loan.status === settledStatus ? 0 : loan.pay_amount;
+  const qrImageUrl = ROUTES.loanQr(loan.id, loan.version);
+  const qrDownloadUrl = ROUTES.loanQrDownload(loan.id, loan.version);
+  const statusClass = `status-${getLoanStatusTone(loan.status)}`;
 
   return (
     <>
@@ -27,7 +29,7 @@ export function LoanDetails({ loan }: { loan: Loan }) {
           </div>
           <div className="info-row">
             <dt>Trạng thái hồ sơ:</dt>
-            <dd className="status-active">{loan.status || "—"}</dd>
+            <dd className={statusClass}>{loan.status || "—"}</dd>
           </div>
         </dl>
       </Panel>
@@ -36,7 +38,7 @@ export function LoanDetails({ loan }: { loan: Loan }) {
         <div className="balance-banner">
           <div>
             <p className="balance-label">Số tiền cần thanh toán</p>
-            <p className="balance-amount">{formatVnd(dueAmount)}</p>
+            <p className="balance-amount">{formatVnd(payableAmount(loan))}</p>
           </div>
           <div className="balance-due">
             <p className="balance-label">Hạn thanh toán</p>
@@ -67,10 +69,10 @@ export function LoanDetails({ loan }: { loan: Loan }) {
           <div className="qr-card">
             <div className="qr-frame">
               {/* eslint-disable-next-line @next/next/no-img-element -- Ảnh riêng tư cần gửi cookie xác thực trực tiếp. */}
-              <img className="qr-image" src={image} alt="Mã QR chuyển khoản" width={192} height={192} loading="lazy" />
+              <img className="qr-image" src={qrImageUrl} alt="Mã QR chuyển khoản" width={192} height={192} loading="lazy" />
             </div>
             <p className="qr-caption">Quét mã bằng ứng dụng Ngân hàng hoặc Ví điện tử</p>
-            <a className="qr-download" href={`${image}&tai=1`} download>
+            <a className="qr-download" href={qrDownloadUrl} download>
               <Download size={14} />
               <span>Tải ảnh mã QR về máy</span>
             </a>
@@ -110,27 +112,5 @@ export function LoanDetails({ loan }: { loan: Loan }) {
         </Panel>
       )}
     </>
-  );
-}
-
-export function ShareLoan({ id }: { id: string }) {
-  const path = `/ho-so/${id}`;
-  return (
-    <section className="share-card">
-      <div className="share-card-header">
-        <div className="share-card-title">
-          <Send size={14} />
-          <h4>Link hồ sơ gửi khách hàng</h4>
-        </div>
-        <span className="share-card-pill">Sẵn sàng gửi Zalo</span>
-      </div>
-      <p className="share-card-desc">
-        Khách hàng mở link và nhập đúng số điện thoại đã đăng ký để xem thông tin thanh toán.
-      </p>
-      <div className="share-card-actions">
-        <CopyButton value={path} label="Copy Link" mode="link" variant="share-white" />
-        <CopyButton value={path} label="Copy Tin nhắn Zalo" mode="zalo" variant="share-amber" />
-      </div>
-    </section>
   );
 }

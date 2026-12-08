@@ -1,6 +1,15 @@
 export const statuses = [
-  "Đang hoạt động", "Chờ thanh toán kỳ này", "Đã giải ngân", "Sắp đến hạn", "Đã tất toán",
+  "Đang hoạt động",
+  "Chờ thanh toán kỳ này",
+  "Đã giải ngân",
+  "Sắp đến hạn",
+  "Đã tất toán",
 ] as const;
+
+export type LoanStatus = (typeof statuses)[number];
+export type LoanStatusTone = "active" | "warn" | "neutral";
+
+export const DEFAULT_LOAN_TERM = "Thanh toán 1 kỳ";
 
 export const banks = {
   MB: { name: "MB Bank (Quân Đội)", bin: "970422" },
@@ -18,7 +27,7 @@ export const banks = {
   MSB: { name: "MSB", bin: "970426" },
   OCB: { name: "OCB", bin: "970448" },
   VBA: { name: "Agribank", bin: "970405" },
-};
+} as const;
 
 export function getBank(code: string) {
   return Object.hasOwn(banks, code) ? banks[code as keyof typeof banks] : undefined;
@@ -33,10 +42,24 @@ export const maxQrBytes = 512 * 1024;
 export const pageSize = 20;
 export const maxQrNote = 25;
 export const maxQrAccount = 19;
-export const settledStatus = statuses[4];
+export const settledStatus: LoanStatus = statuses[4];
 
 export function paymentDue(loan: { status: string; pay_amount: number }) {
   return loan.status !== settledStatus && loan.pay_amount > 0;
+}
+
+export function payableAmount(loan: { status: string; pay_amount: number }) {
+  return loan.status === settledStatus ? 0 : loan.pay_amount;
+}
+
+export function getLoanStatusTone(status: string): LoanStatusTone {
+  if (status === "Sắp đến hạn" || status === "Chờ thanh toán kỳ này") return "warn";
+  if (status === settledStatus) return "neutral";
+  return "active";
+}
+
+export function buildZaloShareText(url: string) {
+  return `VayNhanh24 gửi bạn liên kết tra cứu hồ sơ. Vui lòng nhập số điện thoại đã đăng ký để xem thông tin thanh toán.\n${url}`;
 }
 
 export const loanColumns =
