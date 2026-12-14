@@ -52,3 +52,17 @@ Mở `http://localhost:3000` để tra cứu và `http://localhost:3000/quan-tri
 3. Đặt **Site URL** trong Supabase Auth thành domain chính thức. Sau khi deploy, thử tra cứu bằng số mẫu, xác thực quản trị và quét QR bằng ứng dụng ngân hàng để đối chiếu người nhận, số tiền và nội dung. [Cấu hình URL của Supabase Auth](https://supabase.com/docs/guides/auth/redirect-urls)
 
 Ai biết số điện thoại đã đăng ký đều có thể tra cứu khoản vay từ trang chủ. Trên Vercel mỗi địa chỉ IP có tối đa 20 lượt thử trong 5 phút, và phiên tra cứu hết hạn sau 30 phút. Các hồ sơ và ảnh QR dùng cache riêng tư với `no-store`. Link chia sẻ chỉ chứa UUID. Việc xác nhận giao dịch diễn ra trong ứng dụng ngân hàng.
+
+## Sao lưu và khôi phục Supabase Free
+
+Workflow **Supabase Daily Backup** chạy hằng ngày và lưu tệp `.dump.age` trong 14 ngày. PostgreSQL xuất dữ liệu ứng dụng, Auth và lịch sử migration trong cùng một bản sao. Workflow mã hóa trực tiếp bằng `age` trước khi tải tệp lên GitHub. Các phiên đăng nhập và bộ đếm lượt tra cứu được tạo lại khi sử dụng hệ thống.
+
+Trong GitHub Actions, đặt `SUPABASE_DB_URL` trong **Secrets** bằng URL kết nối trực tiếp hoặc Session pooler cổng 5432. Đặt `BACKUP_AGE_RECIPIENT` trong **Variables** bằng khóa công khai `age1...` từ `age-keygen`. Giữ khóa giải mã `.agekey` và một bản dự phòng của khóa ở kho mật khẩu hoặc nơi lưu trữ riêng.
+
+Để kiểm tra phục hồi, tải artifact, giải nén lớp ZIP của GitHub, rồi dùng Bash với `age` và công cụ PostgreSQL 17. Đặt `RESTORE_DB_URL` trỏ tới một dự án Supabase mới, có schema Auth mặc định, trước khi chạy migration của ứng dụng.
+
+```bash
+bash scripts/restore-supabase-backup.sh backup.dump.age identity.agekey
+```
+
+Script phục hồi các hàng tài khoản Auth, hồ sơ, quyền truy cập và lịch sử migration trong một giao dịch. Sau khi phục hồi, cấu hình Auth và biến môi trường ứng dụng tương ứng với dự án mới, rồi thử đăng nhập quản trị, tra cứu một hồ sơ mẫu và xác nhận tài khoản chưa được cấp quyền bị từ chối. Nếu thiết bị MFA cũ không xác minh được trên dự án mới, thiết lập lại MFA cho tài khoản quản trị. Các cấu hình ngoài cơ sở dữ liệu như khóa API, URL chuyển hướng và tệp Supabase Storage cần được phục hồi riêng.
