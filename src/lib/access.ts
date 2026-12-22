@@ -46,7 +46,7 @@ export type LoanStats = {
 };
 
 export async function readLoanStats(supabase: Supabase): Promise<LoanStats> {
-  const { data, error } = await supabase.from("loans").select("status,pay_amount");
+  const { data, count, error } = await supabase.from("loans").select("status,pay_amount", { count: "exact" });
   if (error || !data) {
     return { totalCount: 0, totalDueAmount: 0, urgentCount: 0 };
   }
@@ -58,7 +58,7 @@ export async function readLoanStats(supabase: Supabase): Promise<LoanStats> {
       urgentCount += 1;
     }
   }
-  return { totalCount: data.length, totalDueAmount, urgentCount };
+  return { totalCount: count ?? data.length, totalDueAmount, urgentCount };
 }
 
 export async function readBankAccounts(supabase: Supabase) {

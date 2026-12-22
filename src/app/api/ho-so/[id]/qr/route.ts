@@ -11,7 +11,7 @@ const responseHeaders = {
   "Cross-Origin-Resource-Policy": "same-origin",
 };
 
-const qrColumns = "status,pay_amount,bank_code,account_no,transfer_note,qr_mode,qr_image";
+const qrColumns = "status,pay_amount,bank_code,account_no,full_name,qr_mode,qr_image";
 
 async function readQrLoan(id: string) {
   const lookup = await getCustomerLookup();

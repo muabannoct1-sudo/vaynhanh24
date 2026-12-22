@@ -9,6 +9,7 @@ import { Panel } from "@/components/ui/panel";
 import type { BankAccount, Loan, LoanInput } from "@/lib/database";
 import {
   banks,
+  customerTransferNote,
   DEFAULT_LOAN_TERM,
   displayPhone,
   formatVnd,
@@ -88,12 +89,6 @@ export function LoanEditorForm({
     }));
   }
 
-  function fillNoteFromPhone() {
-    const cleanPhone = values.phone.replace(/\D/g, "").slice(0, 12);
-    const nextNote = cleanPhone ? `TT VN24 ${cleanPhone}` : "TT VN24";
-    setValues((prev) => ({ ...prev, transfer_note: nextNote.slice(0, maxQrNote) }));
-  }
-
   const [state, action, pending] = useActionState(
     async (previous: Awaited<ReturnType<typeof saveLoan>>, form: FormData) => {
       if (file && file.size > maxQrBytes && values.qr_mode === "custom") {
@@ -108,7 +103,7 @@ export function LoanEditorForm({
   const cancelUrl = loan ? ROUTES.adminLoan(loan.id) : ROUTES.admin;
   const totalPreview = previewVnd(values.total_loan);
   const payPreview = previewVnd(values.pay_amount);
-  const noteTooLong = values.qr_mode === "auto" && values.transfer_note.length > maxQrNote;
+  const transferNote = customerTransferNote(values.full_name);
 
   function textField(
     name: keyof LoanInput,
@@ -325,30 +320,16 @@ export function LoanEditorForm({
         </div>
 
         <label className="field">
-          <span className="field-head">
-            <span>Nội dung chuyển khoản</span>
-            <span className="actions">
-              <button type="button" className="field-action" onClick={fillNoteFromPhone}>
-                Điền theo SĐT
-              </button>
-              {values.qr_mode === "auto" && (
-                <span className={noteTooLong ? "note-counter over" : "note-counter"}>
-                  {values.transfer_note.length}/{maxQrNote}
-                </span>
-              )}
-            </span>
+          Nội dung chuyển khoản
+          <input value={transferNote} placeholder="Lấy từ họ và tên khách hàng" readOnly />
+          <span className="hint">
+            Tên khách không dấu, tối đa {maxQrNote} ký tự.
+            {values.qr_mode === "custom" && " Dùng nội dung này khi tạo ảnh mã QR tải lên."}
           </span>
-          <input
-            name="transfer_note"
-            value={values.transfer_note}
-            maxLength={values.qr_mode === "auto" ? maxQrNote : 150}
-            placeholder="TT VN24 0912345678"
-            onChange={(event) => setValues({ ...values, transfer_note: event.target.value })}
-          />
         </label>
         {values.qr_mode === "auto" && (
           <p className="hint">
-            VietQR hỗ trợ tối đa {maxQrNote} ký tự không dấu. Với ngân hàng khác, nhập mã BIN gồm 6 chữ số.
+            Với ngân hàng khác, nhập mã BIN gồm 6 chữ số để tạo VietQR.
           </p>
         )}
 

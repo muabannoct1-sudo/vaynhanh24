@@ -2,7 +2,7 @@ import { Banknote, Download, QrCode, UserRound } from "lucide-react";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Panel } from "@/components/ui/panel";
 import type { Loan } from "@/lib/database";
-import { displayPhone, formatVnd, getLoanStatusTone, payableAmount, paymentDue } from "@/lib/loans";
+import { customerTransferNote, displayPhone, formatVnd, getLoanStatusTone, payableAmount, paymentDue } from "@/lib/loans";
 import { ROUTES } from "@/lib/routes";
 
 type LoanDetailData = Omit<Loan, "account_name"> & { account_name?: string };
@@ -13,6 +13,7 @@ export function LoanDetails({ loan }: { loan: LoanDetailData }) {
   const statusClass = `status-${getLoanStatusTone(loan.status)}`;
 
   const showQr = paymentDue(loan);
+  const transferNote = customerTransferNote(loan.full_name);
 
   return (
     <div className={showQr ? "loan-details-grid" : "loan-details-grid single"}>
@@ -103,9 +104,9 @@ export function LoanDetails({ loan }: { loan: LoanDetailData }) {
             <div className="bank-row highlight">
               <div>
                 <p className="bank-row-label">Nội dung chuyển khoản (Bắt buộc)</p>
-                <p className="bank-row-value">{loan.transfer_note || "—"}</p>
+                <p className="bank-row-value">{transferNote || "—"}</p>
               </div>
-              {loan.transfer_note && <CopyButton value={loan.transfer_note} label="Sao chép" variant="solid" />}
+              {transferNote && <CopyButton value={transferNote} label="Sao chép" variant="solid" />}
             </div>
           </div>
         </Panel>

@@ -81,11 +81,24 @@ export function displayPhone(phone: string) {
   return phone.replace(/^84/, "0");
 }
 
-export function normalizeSearchText(value: string) {
+function removeVietnameseAccents(value: string) {
   return value
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, "d")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D");
+}
+
+export function customerTransferNote(fullName: string) {
+  return removeVietnameseAccents(fullName)
+    .replace(/[^a-zA-Z]+/g, " ")
+    .trim()
+    .slice(0, maxQrNote)
+    .trimEnd();
+}
+
+export function normalizeSearchText(value: string) {
+  return removeVietnameseAccents(value)
     .toLowerCase()
     .replace(/\s+/g, " ")
     .trim();

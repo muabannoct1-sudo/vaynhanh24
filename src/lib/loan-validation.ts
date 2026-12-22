@@ -1,8 +1,7 @@
 import "server-only";
 import sharp from "sharp";
 import { z } from "zod";
-import { getBankBin, maxAmount, maxQrAccount, maxQrBytes, maxQrNote, normalizePhone, statuses } from "./loans";
-import { validQrNote } from "./vietqr";
+import { customerTransferNote, getBankBin, maxAmount, maxQrAccount, maxQrBytes, normalizePhone, statuses } from "./loans";
 
 const text = (label: string, max: number, min = 0) => z.string()
   .trim()
@@ -33,11 +32,13 @@ const loanShape = {
   account_no: z.string().transform((value) => value.replace(/\s/g, ""))
     .pipe(z.string().regex(/^\d{3,24}$/, "Số tài khoản nhận phải gồm 3 đến 24 chữ số.")),
   account_name: text("Tên chủ tài khoản", 100, 1),
-  transfer_note: text("Nội dung chuyển khoản", 150),
   qr_mode: z.enum(["auto", "custom"]),
 };
 
 const loanSchema = z.object(loanShape).superRefine((loan, ctx) => {
+  if (!customerTransferNote(loan.full_name)) {
+    ctx.addIssue({ code: "custom", message: "Nhập tên khách có ít nhất một chữ cái Latin để dùng làm nội dung chuyển khoản." });
+  }
   if (loan.qr_mode !== "auto") return;
   if (!getBankBin(loan.bank_code)) {
     ctx.addIssue({ code: "custom", message: "Chọn ngân hàng có sẵn hoặc nhập mã BIN 6 chữ số để dùng VietQR." });
@@ -45,10 +46,7 @@ const loanSchema = z.object(loanShape).superRefine((loan, ctx) => {
   if (loan.account_no.length > maxQrAccount) {
     ctx.addIssue({ code: "custom", message: `Số tài khoản dùng cho VietQR tối đa ${maxQrAccount} chữ số.` });
   }
-  if (!validQrNote(loan.transfer_note)) {
-    ctx.addIssue({ code: "custom", message: `Nội dung VietQR dùng ký tự không dấu và tối đa ${maxQrNote} ký tự.` });
-  }
-});
+}).transform((loan) => ({ ...loan, transfer_note: customerTransferNote(loan.full_name) }));
 
 export function parseLoanForm(form: FormData) {
   return loanSchema.safeParse(Object.fromEntries(Object.keys(loanShape).map((key) => [key, form.get(key)])));

@@ -14,6 +14,7 @@ export type QuickDeleteResult = { deletedId?: string; error?: string };
 export type QuickStatusResult = { id?: string; status?: string; error?: string };
 export type SearchLoansResult = {
   rows: LoanSummary[];
+  total?: number;
   page: number;
   search: string;
   filter: LoanFilter;
@@ -159,7 +160,7 @@ export async function searchLoans(previous: SearchLoansResult, form: FormData): 
   const filter = parseFilter(form.get("filter"));
   const start = (page - 1) * pageSize;
 
-  if (filter === "all") {
+  if (filter === "all" && search) {
     const { data, error } = await supabase.rpc("search_loans", {
       search_text: normalizePhone(search) ?? search,
       start_at: start,
@@ -170,7 +171,7 @@ export async function searchLoans(previous: SearchLoansResult, form: FormData): 
 
   let query = supabase
     .from("loans")
-    .select("id,contract_code,full_name,phone,status,pay_amount")
+    .select("id,contract_code,full_name,phone,status,pay_amount", { count: search ? undefined : "exact" })
     .order("created_at", { ascending: false })
     .order("id", { ascending: false });
 
@@ -183,9 +184,9 @@ export async function searchLoans(previous: SearchLoansResult, form: FormData): 
   }
 
   if (!search) {
-    const { data, error } = await query.range(start, start + pageSize);
+    const { data, count, error } = await query.range(start, start + pageSize);
     if (error) return { ...previous, error: "Không thể lọc hồ sơ. Vui lòng thử lại." };
-    return { rows: data, page, search, filter };
+    return { rows: data, page, search, filter, total: count ?? undefined };
   }
 
   const { data, error } = await query.limit(500);
@@ -205,5 +206,5 @@ export async function searchLoans(previous: SearchLoansResult, form: FormData): 
     );
   });
 
-  return { rows: matched.slice(start, start + pageSize + 1), page, search, filter };
+  return { rows: matched.slice(start, start + pageSize + 1), total: matched.length, page, search, filter };
 }

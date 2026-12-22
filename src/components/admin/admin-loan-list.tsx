@@ -24,6 +24,7 @@ import {
   searchLoans,
 } from "@/actions/loans";
 import { FormError } from "@/components/ui/form-error";
+import { Pagination } from "@/components/ui/pagination";
 import { Panel } from "@/components/ui/panel";
 import type { LoanStats } from "@/lib/access";
 import type { LoanSummary } from "@/lib/database";
@@ -60,6 +61,7 @@ export function AdminLoanList({
 }) {
   const [state, action, pending] = useActionState(searchLoans, {
     rows: initialLoans,
+    total: initialStats.totalCount || undefined,
     page: 1,
     search: "",
     filter: "all" as LoanFilter,
@@ -92,7 +94,25 @@ export function AdminLoanList({
   const liveRows = state.rows
     .filter((loan) => !deletedIds[loan.id])
     .map((loan) => (statusOverrides[loan.id] ? { ...loan, status: statusOverrides[loan.id] } : loan));
-  const hasMore = liveRows.length > pageSize;
+  const total = state.total === undefined ? undefined : state.total - (state.rows.length - liveRows.length);
+  const hasMore = total === undefined ? liveRows.length > pageSize : state.page * pageSize < total;
+  const toolbar = useRef<HTMLDivElement>(null);
+  const previousPage = useRef(state.page);
+  useEffect(() => {
+    if (previousPage.current !== state.page) {
+      toolbar.current?.scrollIntoView({ block: "start" });
+      previousPage.current = state.page;
+    }
+  }, [state.page]);
+
+  function refreshList(afterDelete = false) {
+    const params = new FormData();
+    params.set("q", state.search);
+    params.set("filter", state.filter);
+    const goBack = afterDelete && liveRows.length === 1 && state.page > 1;
+    params.set("page", String(goBack ? state.page - 1 : state.page));
+    startTransition(() => action(params));
+  }
   const pageRows = liveRows.slice(0, pageSize);
 
   async function handleCopy(loan: LoanSummary, mode: "link" | "zalo") {
@@ -143,6 +163,7 @@ export function AdminLoanList({
         totalDueAmount: Math.max(0, prev.totalDueAmount - prevPayable + nextPayable),
         urgentCount: Math.max(0, prev.urgentCount + urgentDelta),
       }));
+      if (state.filter !== "all") refreshList();
       showToast(`${loan.full_name} → ${nextStatus}`);
     });
   }
@@ -169,6 +190,7 @@ export function AdminLoanList({
         totalDueAmount: Math.max(0, prev.totalDueAmount - payableAmount(loan)),
         urgentCount: Math.max(0, prev.urgentCount - (isUrgentStatus(loan.status) ? 1 : 0)),
       }));
+      refreshList(true);
       showToast(`Đã xóa hồ sơ ${loan.full_name} & thu hồi link`);
     });
   }
@@ -217,7 +239,7 @@ export function AdminLoanList({
         iconTone="blue"
         badge={`${pageRows.length}${hasMore ? "+" : ""} hiển thị`}
       >
-        <div className="admin-toolbar">
+        <div className="admin-toolbar" ref={toolbar}>
           <form action={action} className="search-form grow" key={state.search}>
             <input type="hidden" name="filter" value={state.filter} />
             <label className="field">
@@ -381,20 +403,10 @@ export function AdminLoanList({
         )}
 
         {(state.page > 1 || hasMore) && (
-          <form action={action} className="pagination" aria-label="Phân trang hồ sơ">
+          <form action={action}>
             <input type="hidden" name="q" value={state.search} />
             <input type="hidden" name="filter" value={state.filter} />
-            {state.page > 1 && (
-              <button className="button secondary small" name="page" value={state.page - 1} disabled={pending}>
-                Trang trước
-              </button>
-            )}
-            <span>Trang {state.page}</span>
-            {hasMore && (
-              <button className="button secondary small" name="page" value={state.page + 1} disabled={pending}>
-                Trang sau
-              </button>
-            )}
+            <Pagination page={state.page} total={total} hasNext={hasMore} pending={pending || !!busyId} />
           </form>
         )}
       </Panel>
