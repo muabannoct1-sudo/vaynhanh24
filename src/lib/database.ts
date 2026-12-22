@@ -55,6 +55,19 @@ export type Database = {
     Views: Record<never, never>;
     Functions: {
       is_staff: { Args: Record<never, never>; Returns: boolean };
+      admin_dashboard_stats: {
+        Args: Record<never, never>;
+        Returns: {
+          total_count: number;
+          total_due_amount: number;
+          urgent_count: number;
+          bank_count: number;
+        }[];
+      };
+      admin_loan_page: {
+        Args: { keyword: string; status_filter: string; page_no: number };
+        Returns: (LoanSummary & { match_count: number })[];
+      };
       search_loans: { Args: { search_text: string; start_at: number }; Returns: LoanSummary[] };
       lookup_customer: {
         Args: { p_phone: string; p_loan: string | null; p_key: string; p_bucket: string };

@@ -2,7 +2,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getCustomerLookup } from "./customer-lookup";
-import { isLoanId, loanColumns, payableAmount } from "./loans";
+import { isLoanId, loanColumns } from "./loans";
 import { ROUTES } from "./routes";
 import { supabaseConfig } from "./supabase/config";
 import { getStaff, type getSupabase } from "./supabase/server";
@@ -45,20 +45,17 @@ export type LoanStats = {
   urgentCount: number;
 };
 
-export async function readLoanStats(supabase: Supabase): Promise<LoanStats> {
-  const { data, count, error } = await supabase.from("loans").select("status,pay_amount", { count: "exact" });
-  if (error || !data) {
-    return { totalCount: 0, totalDueAmount: 0, urgentCount: 0 };
-  }
-  let totalDueAmount = 0;
-  let urgentCount = 0;
-  for (const loan of data) {
-    totalDueAmount += payableAmount(loan);
-    if (loan.status === "Sắp đến hạn" || loan.status === "Chờ thanh toán kỳ này") {
-      urgentCount += 1;
-    }
-  }
-  return { totalCount: count ?? data.length, totalDueAmount, urgentCount };
+export async function readDashboardStats(supabase: Supabase) {
+  const { data, error } = await supabase.rpc("admin_dashboard_stats").single();
+  if (error || !data) throw new Error("Không thể tải thống kê quản trị.");
+  return {
+    loans: {
+      totalCount: data.total_count,
+      totalDueAmount: data.total_due_amount,
+      urgentCount: data.urgent_count,
+    } satisfies LoanStats,
+    bankCount: data.bank_count,
+  };
 }
 
 export async function readBankAccounts(supabase: Supabase) {

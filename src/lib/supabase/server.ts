@@ -34,11 +34,13 @@ export const getStaff = cache(async (canWrite = false) => {
   const session = await getSession(canWrite);
   if (!session.claims || !session.supabase) return null;
 
-  const { data: isStaff, error } = await session.supabase.rpc("is_staff");
+  const [{ data: isStaff, error }, factors] = await Promise.all([
+    session.supabase.rpc("is_staff"),
+    session.supabase.auth.mfa.listFactors(),
+  ]);
   if (error) throw new Error("Không thể kiểm tra quyền quản trị.");
   if (!isStaff) return null;
 
-  const factors = await session.supabase.auth.mfa.listFactors();
   if (factors.error) throw new Error("Không thể kiểm tra trạng thái xác thực hai lớp.");
 
   const verifiedFactors = factors.data.all.filter((factor) => factor.status === "verified");

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireStaff } from "@/lib/access";
 import type { LoanSummary } from "@/lib/database";
-import { isLoanId, maxQrBytes, normalizePhone, normalizeSearchText, pageNumber, pageSize, settledStatus, statuses } from "@/lib/loans";
+import { isLoanId, maxQrBytes, normalizePhone, pageNumber, statuses } from "@/lib/loans";
 import { normalizeQrImage, parseLoanForm } from "@/lib/loan-validation";
 import { ROUTES } from "@/lib/routes";
 
@@ -153,58 +153,25 @@ export async function quickUpdateLoanStatus(form: FormData): Promise<QuickStatus
   return { id: data.id, status: data.status };
 }
 
-export async function searchLoans(previous: SearchLoansResult, form: FormData): Promise<SearchLoansResult> {
+export async function searchLoans(form: FormData): Promise<SearchLoansResult | { error: string }> {
   const supabase = await requireStaff(true);
+  const raw = form.get("q");
+  if (typeof raw !== "string" || raw.length > 80 || raw.includes("\0")) {
+    return { error: "Từ khóa không hợp lệ hoặc dài quá 80 ký tự." };
+  }
+
   const page = pageNumber(form.get("page"));
-  const search = String(form.get("q") ?? "").trim().slice(0, 80);
+  const search = raw.trim().normalize("NFC");
   const filter = parseFilter(form.get("filter"));
-  const start = (page - 1) * pageSize;
-
-  if (filter === "all" && search) {
-    const { data, error } = await supabase.rpc("search_loans", {
-      search_text: normalizePhone(search) ?? search,
-      start_at: start,
-    });
-    if (error) return { ...previous, error: "Không thể tìm hồ sơ. Vui lòng thử lại." };
-    return { rows: data, page, search, filter };
-  }
-
-  let query = supabase
-    .from("loans")
-    .select("id,contract_code,full_name,phone,status,pay_amount", { count: search ? undefined : "exact" })
-    .order("created_at", { ascending: false })
-    .order("id", { ascending: false });
-
-  if (filter === "settled") {
-    query = query.eq("status", settledStatus);
-  } else if (filter === "urgent") {
-    query = query.in("status", ["Sắp đến hạn", "Chờ thanh toán kỳ này"]);
-  } else if (filter === "due") {
-    query = query.neq("status", settledStatus).gt("pay_amount", 0);
-  }
-
-  if (!search) {
-    const { data, count, error } = await query.range(start, start + pageSize);
-    if (error) return { ...previous, error: "Không thể lọc hồ sơ. Vui lòng thử lại." };
-    return { rows: data, page, search, filter, total: count ?? undefined };
-  }
-
-  const { data, error } = await query.limit(500);
-  if (error) return { ...previous, error: "Không thể lọc hồ sơ. Vui lòng thử lại." };
-
-  const normSearch = normalizeSearchText(search);
-  const isPhoneQuery = /^[+\d ().-]+$/.test(search);
-  const digits = isPhoneQuery ? search.replace(/\D/g, "") : "";
-  const normalizedPhone = isPhoneQuery ? normalizePhone(search) : null;
-  const matched = data.filter((loan) => {
-    const localPhone = `0${loan.phone.slice(2)}`;
-    return (
-      normalizeSearchText(loan.full_name).includes(normSearch) ||
-      normalizeSearchText(loan.contract_code).includes(normSearch) ||
-      (normalizedPhone !== null && loan.phone.includes(normalizedPhone)) ||
-      (digits !== "" && (loan.phone.includes(digits) || localPhone.includes(digits)))
-    );
+  const { data, error } = await supabase.rpc("admin_loan_page", {
+    keyword: normalizePhone(search) ?? search,
+    status_filter: filter,
+    page_no: page,
   });
+  if (error) return { error: "Không thể tìm hồ sơ. Vui lòng thử lại." };
 
-  return { rows: matched.slice(start, start + pageSize + 1), total: matched.length, page, search, filter };
+  const rows = data.map(({ id, contract_code, full_name, phone, status, pay_amount }) => ({
+    id, contract_code, full_name, phone, status, pay_amount,
+  }));
+  return { rows, total: data[0]?.match_count ?? 0, page, search, filter };
 }

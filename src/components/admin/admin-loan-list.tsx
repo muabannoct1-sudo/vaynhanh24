@@ -19,6 +19,7 @@ import {
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import {
   type LoanFilter,
+  type SearchLoansResult,
   quickDeleteLoan,
   quickUpdateLoanStatus,
   searchLoans,
@@ -39,6 +40,9 @@ import {
 } from "@/lib/loans";
 import { ROUTES } from "@/lib/routes";
 
+const SEARCH_DELAY_MS = 400;
+const MIN_SEARCH_LENGTH = 4;
+
 const FILTERS: { key: LoanFilter; label: string }[] = [
   { key: "all", label: "Tất cả" },
   { key: "due", label: "Cần thu" },
@@ -50,6 +54,12 @@ function isUrgentStatus(status: string) {
   return status === "Sắp đến hạn" || status === "Chờ thanh toán kỳ này";
 }
 
+// Keep previous customer records in the browser when submitting a new query.
+async function updateSearch(previous: SearchLoansResult, form: FormData): Promise<SearchLoansResult> {
+  const result = await searchLoans(form);
+  return "rows" in result ? result : { ...previous, error: result.error };
+}
+
 export function AdminLoanList({
   initialLoans,
   initialStats,
@@ -59,13 +69,32 @@ export function AdminLoanList({
   initialStats: LoanStats;
   savedBankCount: number;
 }) {
-  const [state, action, pending] = useActionState(searchLoans, {
+  const [state, action, pending] = useActionState(updateSearch, {
     rows: initialLoans,
     total: initialStats.totalCount || undefined,
     page: 1,
     search: "",
     filter: "all" as LoanFilter,
   });
+  const [, startTransition] = useTransition();
+  const [query, setQuery] = useState("");
+  const [edited, setEdited] = useState(false);
+  const [composing, setComposing] = useState(false);
+  const keyword = query.trim().normalize("NFC");
+  const autoSearch = keyword.length >= MIN_SEARCH_LENGTH ? keyword : "";
+
+  useEffect(() => {
+    if (!edited || composing || pending || autoSearch === state.search) return;
+    const timer = setTimeout(() => {
+      setEdited(false);
+      const params = new FormData();
+      params.set("q", autoSearch);
+      params.set("filter", state.filter);
+      startTransition(() => action(params));
+    }, SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [action, autoSearch, composing, edited, pending, state.filter, state.search, startTransition]);
+
   const [stats, setStats] = useState<LoanStats>(initialStats);
   const [deletedIds, setDeletedIds] = useState<Record<string, true>>({});
   const [statusOverrides, setStatusOverrides] = useState<Record<string, string>>({});
@@ -74,7 +103,6 @@ export function AdminLoanList({
   const [toast, setToast] = useState("");
   const [actionError, setActionError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -237,10 +265,10 @@ export function AdminLoanList({
         title="Danh sách hồ sơ khách hàng"
         icon={<FileText size={15} />}
         iconTone="blue"
-        badge={`${pageRows.length}${hasMore ? "+" : ""} hiển thị`}
+        badge={`Trang ${state.page} · ${pageRows.length} hồ sơ`}
       >
         <div className="admin-toolbar" ref={toolbar}>
-          <form action={action} className="search-form grow" key={state.search}>
+          <form action={action} className="search-form grow" onSubmit={() => setEdited(false)}>
             <input type="hidden" name="filter" value={state.filter} />
             <label className="field">
               <span className="input-icon">
@@ -249,7 +277,13 @@ export function AdminLoanList({
                   type="search"
                   name="q"
                   maxLength={80}
-                  defaultValue={state.search}
+                  value={query}
+                  onChange={(event) => {
+                    setQuery(event.target.value);
+                    setEdited(true);
+                  }}
+                  onCompositionStart={() => setComposing(true)}
+                  onCompositionEnd={() => setComposing(false)}
                   placeholder="Tìm theo tên, SĐT hoặc mã hợp đồng..."
                   aria-label="Tìm theo tên, số điện thoại hoặc mã hợp đồng"
                 />
@@ -261,7 +295,10 @@ export function AdminLoanList({
           </form>
 
           {state.search && (
-            <form action={action}>
+            <form action={action} onSubmit={() => {
+              setEdited(false);
+              setQuery("");
+            }}>
               <input type="hidden" name="q" value="" />
               <input type="hidden" name="filter" value={state.filter} />
               <button className="button neutral small" disabled={pending} title="Xóa từ khóa tìm kiếm">
@@ -277,8 +314,14 @@ export function AdminLoanList({
           </Link>
         </div>
 
-        <form action={action} className="filter-pills" role="tablist" aria-label="Lọc theo trạng thái">
-          <input type="hidden" name="q" value={state.search} />
+        <form
+          action={action}
+          className="filter-pills"
+          role="tablist"
+          aria-label="Lọc theo trạng thái"
+          onSubmit={() => setEdited(false)}
+        >
+          <input type="hidden" name="q" value={edited ? autoSearch : state.search} />
           {FILTERS.map((item) => (
             <button
               key={item.key}
@@ -305,40 +348,39 @@ export function AdminLoanList({
               const isConfirming = confirmId === loan.id;
               const isBusy = busyId === loan.id;
               const tone = getLoanStatusTone(loan.status);
+              const amount = payableAmount(loan);
               const rowNumber = (state.page - 1) * pageSize + index + 1;
 
               return (
                 <li key={loan.id} className="loan-row">
-                  <div className="loan-row-top">
-                    <Link className="loan-name-link" href={ROUTES.adminLoan(loan.id)} prefetch={false}>
-                      <span className="loan-index">#{rowNumber}</span>
-                      <strong>{loan.full_name}</strong>
-                    </Link>
+                  <Link className="loan-name-link" href={ROUTES.adminLoan(loan.id)} prefetch={false}>
+                    <span className="loan-index">#{rowNumber}</span>
+                    <strong>{loan.full_name}</strong>
+                  </Link>
 
-                    <select
-                      className={`status-select ${tone}`}
-                      value={loan.status}
-                      disabled={isBusy}
-                      aria-label={`Đổi trạng thái hồ sơ ${loan.full_name}`}
-                      onChange={(event) => handleStatusChange(loan, event.target.value)}
+                  <Link className="loan-meta-link" href={ROUTES.adminLoan(loan.id)} prefetch={false}>
+                    <span className="loan-meta-phone">{displayPhone(loan.phone)}</span>
+                    <span>{loan.contract_code}</span>
+                  </Link>
+
+                  <select
+                    className={`status-select ${tone}`}
+                    value={loan.status}
+                    disabled={isBusy}
+                    aria-label={`Đổi trạng thái hồ sơ ${loan.full_name}`}
+                    onChange={(event) => handleStatusChange(loan, event.target.value)}
                     >
-                      {statuses.map((statusOption) => (
-                        <option key={statusOption} value={statusOption}>
-                          {statusOption}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                    {statuses.map((statusOption) => (
+                      <option key={statusOption} value={statusOption}>
+                        {statusOption}
+                      </option>
+                    ))}
+                  </select>
 
                   <div className="loan-row-bottom">
-                    <Link className="loan-meta-link" href={ROUTES.adminLoan(loan.id)} prefetch={false}>
-                      <span className="loan-meta-phone">{displayPhone(loan.phone)}</span>
-                      {" • "}
-                      <span className="loan-amount">{formatVnd(payableAmount(loan))}</span>
-                      {" • "}
-                      <span>{loan.contract_code}</span>
-                    </Link>
-
+                    <span className="loan-amount">
+                      <span>Cần thu</span> {formatVnd(amount)}
+                    </span>
                     <div className="quick-actions">
                       {isConfirming ? (
                         <>
@@ -349,7 +391,7 @@ export function AdminLoanList({
                             onClick={() => handleConfirmDelete(loan)}
                             title="Xác nhận xóa hồ sơ và thu hồi liên kết"
                           >
-                            <Trash2 size={12} />
+                            <Trash2 size={14} />
                             <span>{isBusy ? "Đang xóa…" : "Xác nhận"}</span>
                           </button>
                           <button
@@ -369,18 +411,20 @@ export function AdminLoanList({
                             type="button"
                             className="quick-btn zalo"
                             onClick={() => handleCopy(loan, "zalo")}
+                            aria-label={`Sao chép tin nhắn Zalo gửi ${loan.full_name}`}
                             title={`Sao chép tin nhắn Zalo gửi ${loan.full_name}`}
                           >
-                            {copiedKey === `${loan.id}:zalo` ? <Check size={12} /> : <MessageSquare size={12} />}
+                            {copiedKey === `${loan.id}:zalo` ? <Check size={14} /> : <MessageSquare size={14} />}
                             <span>{copiedKey === `${loan.id}:zalo` ? "Đã copy" : "Zalo"}</span>
                           </button>
                           <button
                             type="button"
                             className="quick-btn link"
                             onClick={() => handleCopy(loan, "link")}
+                            aria-label={`Sao chép link gửi ${loan.full_name}`}
                             title={`Sao chép link gửi ${loan.full_name}`}
                           >
-                            {copiedKey === `${loan.id}:link` ? <Check size={12} /> : <Link2 size={12} />}
+                            {copiedKey === `${loan.id}:link` ? <Check size={14} /> : <Link2 size={14} />}
                             <span>{copiedKey === `${loan.id}:link` ? "OK" : "Link"}</span>
                           </button>
                           <button

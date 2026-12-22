@@ -145,16 +145,6 @@
   color: var(--muted);
 }
 
-.quick-btn.zalo {
-  background: var(--blue-50);
-  border-color: #bfdbfe;
-  color: var(--blue-700);
-}
-
-.quick-btn.zalo:hover {
-  background: var(--blue-100);
-}
-
 /* Admin Loan Detail 3-Button Action Bar */
 .loan-action-bar {
   display: grid;
@@ -600,27 +590,23 @@
 }
 
 .loan-row {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-  padding: 0.78rem 0.88rem;
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr auto;
+  align-items: center;
+  gap: 0.2rem 0.5rem;
+  padding: 0.7rem 0.85rem;
   border: 1px solid var(--border);
-  border-radius: 0.625rem;
+  border-radius: 0.85rem;
   background: #f8fafc;
-  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+  transition: background-color 0.16s, border-color 0.16s, box-shadow 0.16s;
 }
 
-.loan-row:hover {
+.loan-row:hover, .loan-row:focus-within {
   border-color: #93c5fd;
   background: #f8fbff;
   box-shadow: 0 6px 14px -6px rgba(30, 64, 175, 0.12);
-}
-
-.loan-row-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
 }
 
 .loan-name-link {
@@ -628,32 +614,29 @@
   align-items: center;
   gap: 0.45rem;
   min-width: 0;
-  flex: 1;
 }
 
 .loan-name-link strong {
-  font-size: 0.875rem;
-  font-weight: 700;
+  font-size: 0.9rem;
   color: var(--ink-strong);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
-.loan-name-link:hover strong {
+.loan-name-link:hover strong, .loan-meta-link:hover {
   color: var(--blue-700);
 }
 
 .status-select {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 0.22rem 0.5rem;
-  border-radius: 0.45rem;
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: start;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.3rem 0.4rem;
+  border-radius: 0.5rem;
   border: 1px solid transparent;
   cursor: pointer;
-  flex-shrink: 0;
-  max-width: 10.5rem;
-  transition: border-color 0.15s ease, filter 0.15s ease;
+  max-width: 100%;
 }
 
 .status-select:hover {
@@ -679,22 +662,79 @@
 }
 
 .loan-row-bottom {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.4rem;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  margin-top: 0.25rem;
   padding-top: 0.45rem;
   border-top: 1px solid #edf2f7;
 }
 
 .loan-meta-link {
-  font-size: 12px;
+  grid-column: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.38rem;
+  font-size: 0.75rem;
   color: var(--muted);
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+.loan-meta-link > :last-child {
+  padding-left: 0.38rem;
+  border-left: 1px solid var(--border-strong);
+  line-height: 1.1;
+}
+
+.loan-row .loan-amount {
+  font-size: 0.9rem;
+}
+
+.loan-amount span {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.quick-btn.zalo {
+  background: var(--blue-50);
+  border-color: #bfdbfe;
+  color: var(--blue-700);
+}
+
+.quick-btn.zalo:hover {
+  background: var(--blue-100);
+}
+
+.loan-row .quick-btn {
+  min-height: 1.875rem;
+}
+
+@container (max-width: 23rem) {
+  .loan-name-link, .loan-meta-link {
+    grid-column: 1 / -1;
+  }
+
+  .status-select {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-self: start;
+    margin-top: 0.2rem;
+    min-height: 2.1rem;
+  }
+
+  .loan-row .quick-btn {
+    min-width: 2.15rem;
+    min-height: 2.25rem;
+  }
+
+  .quick-btn:is(.zalo, .link) span, .loan-amount span {
+    display: none;
+  }
 }
 
 /* Floating Toast Notification */
@@ -876,7 +916,7 @@
 }
 
 .loan-meta-phone {
-  font-weight: 600;
+  font-weight: 500;
   color: var(--blue-700);
   font-variant-numeric: tabular-nums;
 }
